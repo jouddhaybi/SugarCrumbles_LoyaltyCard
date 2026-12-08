@@ -18,12 +18,7 @@ export default async function handler(req, res) {
     const key = `card:${phone}`;
 
     if (req.method === 'POST') {
-      const ip = String(req.headers['x-forwarded-for'] || 'x').split(',')[0];
-      const fails = `fail:${ip}`;
-      if (Number(await redis('GET', fails)) >= 5) return res.status(429).json({ error: 'Too many wrong PINs. Wait 15 minutes' });
       if (!process.env.STAFF_PIN || input.pin !== process.env.STAFF_PIN) {
-        await redis('INCR', fails);
-        await redis('EXPIRE', fails, 900);
         return res.status(401).json({ error: 'Wrong PIN' });
       }
       if (input.action === 'stamp') {
