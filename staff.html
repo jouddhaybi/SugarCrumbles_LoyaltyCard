@@ -26,7 +26,13 @@
         <div class="card">
           <h1>Customer card</h1>
           <div class="grid" id="grid"></div>
-          <p id="msg" aria-live="polite">Enter the customer’s number.</p>
+          <p id="msg" aria-live="polite">
+            Scan the customer’s code or type their number.
+          </p>
+          <div class="scanner" id="scanner" hidden>
+            <video id="video" playsinline muted></video>
+            <button id="cancelScan" class="sec" type="button">Cancel scan</button>
+          </div>
           <div class="form">
             <input
               id="pin"
@@ -36,6 +42,7 @@
               aria-label="Staff PIN"
               autocomplete="off"
             />
+            <button id="scan" type="button">Scan customer code</button>
             <input
               id="phone"
               type="tel"
@@ -45,13 +52,24 @@
             <button id="show" class="sec">Show card</button>
             <button id="stamp">Add stamp</button>
             <button id="redeem" class="sec">Redeem free treat</button>
+            <button id="forget" class="link" type="button">
+              Forget PIN on this phone
+            </button>
           </div>
         </div>
       </main>
     </div>
+    <script src="lib/jsQR.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
+      const PIN_KEY = "sg-staff-pin";
       let shown = "";
+
+      // The PIN is remembered on this phone after it works once.
+      try {
+        $("pin").value = localStorage.getItem(PIN_KEY) || "";
+      } catch (e) {}
+
       async function call(action) {
         const phone = $("phone").value.replace(/\D/g, "");
         const buttons = document.querySelectorAll("button");
@@ -65,7 +83,19 @@
               })
             : await fetch("/api/card?phone=" + phone);
           const d = await r.json();
-          if (!r.ok) throw new Error(d.error);
+          if (!r.ok) {
+            if (r.status === 401) {
+              try {
+                localStorage.removeItem(PIN_KEY);
+              } catch (e) {}
+            }
+            throw new Error(d.error);
+          }
+          if (action) {
+            try {
+              localStorage.setItem(PIN_KEY, $("pin").value);
+            } catch (e) {}
+          }
           shown = phone;
           $("grid").innerHTML = Array.from(
             { length: d.goal },
@@ -80,9 +110,101 @@
         }
         buttons.forEach((b) => (b.disabled = false));
       }
+
+      // Camera scanner for the customer's code.
+      let stream = null;
+      let scanning = false;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      function stopScan() {
+        scanning = false;
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = null;
+        }
+        $("video").srcObject = null;
+        $("scanner").hidden = true;
+      }
+
+      async function startScan() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          $("msg").textContent =
+            "This browser can’t use the camera. Type the number instead.";
+          return;
+        }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+          });
+        } catch (e) {
+          $("msg").textContent =
+            "Allow camera access to scan, or type the number instead.";
+          return;
+        }
+        const video = $("video");
+        video.srcObject = stream;
+        video.muted = true;
+        video.setAttribute("playsinline", "");
+        try {
+          await video.play();
+        } catch (e) {}
+        $("scanner").hidden = false;
+        $("msg").textContent = "Point the camera at the customer’s code.";
+        scanning = true;
+        requestAnimationFrame(tick);
+      }
+
+      function tick() {
+        if (!scanning) return;
+        const v = $("video");
+        if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth) {
+          const scale = Math.min(1, 640 / v.videoWidth);
+          canvas.width = Math.round(v.videoWidth * scale);
+          canvas.height = Math.round(v.videoHeight * scale);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, {
+            inversionAttempts: "dontInvert"
+          });
+          if (code && /^SG:\d{7,15}$/.test(code.data)) {
+            onScanned(code.data.slice(3));
+            return;
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      async function onScanned(phone) {
+        stopScan();
+        $("phone").value = phone;
+        await call();
+        if (shown === phone && !$("msg").textContent.startsWith("Card is full")) {
+          $("msg").textContent += ". Tap Add stamp.";
+        }
+      }
+
+      $("scan").onclick = startScan;
+      $("cancelScan").onclick = () => {
+        stopScan();
+        $("msg").textContent = "Scan cancelled.";
+      };
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) stopScan();
+      });
+      window.addEventListener("pagehide", stopScan);
+
       $("show").onclick = () => call();
       $("stamp").onclick = () => call("stamp");
       $("redeem").onclick = () => call("redeem");
+      $("forget").onclick = () => {
+        try {
+          localStorage.removeItem(PIN_KEY);
+        } catch (e) {}
+        $("pin").value = "";
+        $("msg").textContent = "PIN forgotten on this phone.";
+      };
       $("phone").oninput = () => {
         if (shown) {
           $("grid").innerHTML = "";

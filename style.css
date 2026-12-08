@@ -162,3 +162,50 @@ footer a {
 .tip[hidden] {
   display: none;
 }
+.qrbox {
+  margin: 4px 0 16px;
+}
+.qrbox[hidden],
+.scanner[hidden] {
+  display: none;
+}
+.qr {
+  width: 210px;
+  margin: 0 auto;
+  padding: 10px;
+  background: #fff;
+  border: 2px solid var(--btn);
+  border-radius: 18px;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.qrcap {
+  margin: 8px 0 0;
+  font-weight: 500;
+  color: var(--dark);
+}
+.scanner {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.scanner video {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #000;
+  border: 2px solid var(--btn);
+  border-radius: 18px;
+}
+button.link {
+  background: none;
+  border: 0;
+  color: var(--btn);
+  text-decoration: underline;
+  padding: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+}

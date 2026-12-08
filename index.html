@@ -31,6 +31,10 @@
           <p id="msg" aria-live="polite">
             Enter your phone number to see your card.
           </p>
+          <div class="qrbox" id="qrbox" hidden>
+            <div class="qr" id="qr" role="img" aria-label="Your card code"></div>
+            <p class="qrcap">Show this code to the cashier</p>
+          </div>
           <div class="form">
             <input
               id="phone"
@@ -53,12 +57,30 @@
         </p>
       </footer>
     </div>
+    <script src="lib/qrcode.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       try {
         $("phone").value = localStorage.getItem("sg-phone") || "";
       } catch (e) {}
       let shown = "";
+
+      function drawQR(phone) {
+        try {
+          const qr = qrcode(0, "M");
+          qr.addData("SG:" + phone);
+          qr.make();
+          $("qr").innerHTML = qr.createSvgTag({
+            cellSize: 4,
+            margin: 2,
+            scalable: true
+          });
+          $("qrbox").hidden = false;
+        } catch (e) {
+          $("qrbox").hidden = true;
+        }
+      }
+
       async function show() {
         const phone = $("phone").value.replace(/\D/g, "");
         const button = $("show");
@@ -76,6 +98,7 @@
             d.stamps >= d.goal
               ? "Your free treat is ready!"
               : `${d.stamps} of ${d.goal} stamps`;
+          drawQR(phone);
           try {
             localStorage.setItem("sg-phone", phone);
           } catch (e) {}
@@ -84,6 +107,7 @@
         }
         button.disabled = false;
       }
+
       (function () {
         const ua = navigator.userAgent;
         const installed =
@@ -103,14 +127,19 @@
           $("tip").hidden = false;
         }
       })();
+
       $("show").onclick = show;
       $("phone").oninput = () => {
         if (shown) {
           $("grid").innerHTML = "";
+          $("qrbox").hidden = true;
           $("msg").textContent = "Tap “Show my card”.";
           shown = "";
         }
       };
+
+      // Returning customers see their card and code straight away.
+      if ($("phone").value.replace(/\D/g, "").length >= 7) show();
     </script>
   </body>
 </html>
