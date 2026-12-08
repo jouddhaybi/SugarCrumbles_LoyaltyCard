@@ -18,32 +18,37 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="images/icon-180.png" />
-    <meta name="theme-color" content="#1d0b04" />
+    <meta name="theme-color" content="#2a1209" />
   </head>
   <body>
     <div class="wrap">
-      <img class="homeImg" src="images/Home.webp" alt="Sugar Grumbles" />
+      <img class="homeImg fade" src="images/Home.webp" alt="Sugar Grumbles" />
       <main>
-        <div class="card">
-          <h1>Loyalty card</h1>
-          <p class="script">Collect 9 donuts, get the next treat free</p>
-          <div class="grid" id="grid"></div>
+        <section class="card" aria-label="Loyalty card">
+          <div class="cardhead">
+            <div>
+              <h1>Loyalty card</h1>
+              <p class="script">Collect 9 donuts, get a free treat</p>
+            </div>
+            <p class="count" id="count" aria-live="polite"></p>
+          </div>
+          <div class="grid" id="grid" role="img"></div>
           <p id="msg" aria-live="polite">
             Enter your phone number to see your card.
           </p>
-          <div class="qrbox" id="qrbox" hidden>
-            <div class="qr" id="qr" role="img" aria-label="Your card code"></div>
-            <p class="qrcap">Show this code to the cashier</p>
-          </div>
-          <div class="form">
-            <input
-              id="phone"
-              type="tel"
-              placeholder="Your phone number"
-              aria-label="Phone number"
-            />
-            <button id="show">Show my card</button>
-          </div>
+        </section>
+        <section class="tile" id="qrbox" hidden>
+          <div class="qr" id="qr" role="img" aria-label="Your card code"></div>
+          <p class="qrcap">Show this code to the cashier</p>
+        </section>
+        <div class="panel">
+          <input
+            id="phone"
+            type="tel"
+            placeholder="Your phone number"
+            aria-label="Phone number"
+          />
+          <button id="show">Show my card</button>
         </div>
         <p class="tip" id="tip" hidden></p>
       </main>
@@ -58,12 +63,16 @@
       </footer>
     </div>
     <script src="lib/qrcode.js"></script>
+    <script src="card.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       try {
         $("phone").value = localStorage.getItem("sg-phone") || "";
       } catch (e) {}
       let shown = "";
+
+      // Empty placeholder card until a customer is loaded.
+      renderCard($("grid"), 0, GOAL, true);
 
       function drawQR(phone) {
         try {
@@ -90,14 +99,12 @@
           const d = await r.json();
           if (!r.ok) throw new Error(d.error);
           shown = phone;
-          $("grid").innerHTML = Array.from(
-            { length: d.goal },
-            (_, i) => `<div class="slot ${i < d.stamps ? "on" : ""}"></div>`
-          ).join("");
+          renderCard($("grid"), d.stamps, d.goal, false);
+          $("count").textContent = `${d.stamps} of ${d.goal}`;
           $("msg").textContent =
             d.stamps >= d.goal
               ? "Your free treat is ready!"
-              : `${d.stamps} of ${d.goal} stamps`;
+              : stampsLeftText(d.stamps, d.goal);
           drawQR(phone);
           try {
             localStorage.setItem("sg-phone", phone);
@@ -131,7 +138,8 @@
       $("show").onclick = show;
       $("phone").oninput = () => {
         if (shown) {
-          $("grid").innerHTML = "";
+          renderCard($("grid"), 0, GOAL, true);
+          $("count").textContent = "";
           $("qrbox").hidden = true;
           $("msg").textContent = "Tap “Show my card”.";
           shown = "";

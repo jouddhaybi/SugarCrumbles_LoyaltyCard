@@ -17,53 +17,60 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
+    <meta name="theme-color" content="#2a1209" />
   </head>
   <body>
     <div class="wrap">
       <img class="homeImg" src="images/Home.webp" alt="Sugar Grumbles" />
       <div class="staffbar">Staff only</div>
       <main>
-        <div class="card">
-          <h1>Customer card</h1>
-          <div class="grid" id="grid"></div>
+        <section class="card" aria-label="Customer card" style="margin-top: 18px">
+          <div class="cardhead">
+            <h1>Customer card</h1>
+            <p class="count" id="count" aria-live="polite"></p>
+          </div>
+          <div class="grid" id="grid" role="img"></div>
           <p id="msg" aria-live="polite">
             Scan the customer’s code or type their number.
           </p>
-          <div class="scanner" id="scanner" hidden>
-            <video id="video" playsinline muted></video>
-            <button id="cancelScan" class="sec" type="button">Cancel scan</button>
-          </div>
-          <div class="form">
-            <input
-              id="pin"
-              type="password"
-              inputmode="numeric"
-              placeholder="Staff PIN"
-              aria-label="Staff PIN"
-              autocomplete="off"
-            />
-            <button id="scan" type="button">Scan customer code</button>
-            <input
-              id="phone"
-              type="tel"
-              placeholder="Customer phone number"
-              aria-label="Customer phone number"
-            />
-            <button id="show" class="sec">Show card</button>
-            <button id="stamp">Add stamp</button>
-            <button id="redeem" class="sec">Redeem free treat</button>
-            <button id="forget" class="link" type="button">
-              Forget PIN on this phone
-            </button>
-          </div>
+        </section>
+        <div class="scanner" id="scanner" hidden>
+          <video id="video" playsinline muted></video>
+          <button id="cancelScan" class="sec" type="button">Cancel scan</button>
+        </div>
+        <div class="panel">
+          <input
+            id="pin"
+            type="password"
+            inputmode="numeric"
+            placeholder="Staff PIN"
+            aria-label="Staff PIN"
+            autocomplete="off"
+          />
+          <button id="scan" type="button">Scan customer code</button>
+          <input
+            id="phone"
+            type="tel"
+            placeholder="Customer phone number"
+            aria-label="Customer phone number"
+          />
+          <button id="show" class="sec">Show card</button>
+          <button id="stamp" class="dark">Add stamp</button>
+          <button id="redeem" class="sec">Redeem free treat</button>
+          <button id="forget" class="link" type="button">
+            Forget PIN on this phone
+          </button>
         </div>
       </main>
     </div>
     <script src="lib/jsQR.js"></script>
+    <script src="card.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const PIN_KEY = "sg-staff-pin";
       let shown = "";
+
+      renderCard($("grid"), 0, GOAL, true);
 
       // The PIN is remembered on this phone after it works once.
       try {
@@ -97,14 +104,19 @@
             } catch (e) {}
           }
           shown = phone;
-          $("grid").innerHTML = Array.from(
-            { length: d.goal },
-            (_, i) => `<div class="slot ${i < d.stamps ? "on" : ""}"></div>`
-          ).join("");
-          $("msg").textContent =
-            d.stamps >= d.goal
-              ? "Card is full. Give the free treat, then tap Redeem."
-              : `${d.stamps} of ${d.goal} stamps`;
+          renderCard($("grid"), d.stamps, d.goal, false);
+          $("count").textContent = `${d.stamps} of ${d.goal}`;
+          const full = d.stamps >= d.goal;
+          if (action === "redeem") {
+            $("msg").textContent = "Redeemed. The card starts again.";
+          } else if (full) {
+            $("msg").textContent =
+              "Card is full. Give the free treat, then tap Redeem.";
+          } else if (action === "stamp") {
+            $("msg").textContent = `Stamp added. ${stampsLeftText(d.stamps, d.goal)}.`;
+          } else {
+            $("msg").textContent = stampsLeftText(d.stamps, d.goal);
+          }
         } catch (e) {
           $("msg").textContent = e.message;
         }
@@ -207,7 +219,8 @@
       };
       $("phone").oninput = () => {
         if (shown) {
-          $("grid").innerHTML = "";
+          renderCard($("grid"), 0, GOAL, true);
+          $("count").textContent = "";
           $("msg").textContent = "Tap “Show card”.";
           shown = "";
         }
