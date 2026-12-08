@@ -150,3 +150,15 @@ footer a {
   color: var(--btn);
   font-weight: 600;
 }
+.tip {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 2px dashed var(--btn);
+  border-radius: 18px;
+  text-align: center;
+  color: var(--dark2);
+  font-size: 0.95rem;
+}
+.tip[hidden] {
+  display: none;
+}
