@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sugar Grumbles staff</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:16px/1.5 system-ui,sans-serif;text-align:center}
+main{max-width:400px;margin:auto;padding:24px 16px}
+h1{color:#ff2e93;margin:0 0 4px}
+.sub{color:#ffc83d;margin:0 0 12px}
+input,button{width:100%;padding:12px;margin-top:8px;border-radius:12px;border:2px solid #ff2e93;font:inherit}
+input{background:#000;color:#fff}
+button{background:#ff2e93;color:#000;font-weight:800}
+button.alt{background:#ffc83d;border-color:#ffc83d}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0}
+.slot{aspect-ratio:1;border-radius:50%;border:2px dashed #666;display:grid;place-items:center}
+.on{border:0;background:radial-gradient(circle,#000 0 22%,#ff2e93 24% 62%,#d99a45 64%)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sugar Grumbles</h1>
+  <p class="sub">Staff</p>
+  <input id="pin" type="password" inputmode="numeric" placeholder="Staff PIN" aria-label="Staff PIN" autocomplete="off">
+  <input id="phone" type="tel" placeholder="Customer phone number" aria-label="Customer phone number">
+  <button id="show">Show card</button>
+  <div class="grid" id="grid"></div>
+  <p id="msg" aria-live="polite">Enter the customer's number.</p>
+  <button id="stamp">Add stamp</button>
+  <button id="redeem" class="alt">Redeem free treat</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let shown = '';
+async function call(action) {
+  const phone = $('phone').value.replace(/\D/g, '');
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const r = action
+      ? await fetch('/api/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, action, pin: $('pin').value }) })
+      : await fetch('/api/card?phone=' + phone);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    shown = phone;
+    $('grid').innerHTML = Array.from({ length: d.goal }, (_, i) => `<div class="slot ${i < d.stamps ? 'on' : ''}"></div>`).join('');
+    $('msg').textContent = d.stamps >= d.goal ? 'Card is full. Give the free treat, then tap Redeem.' : `${d.stamps} of ${d.goal} stamps`;
+  } catch (e) { $('msg').textContent = e.message; }
+  buttons.forEach(b => b.disabled = false);
+}
+$('show').onclick = () => call();
+$('stamp').onclick = () => call('stamp');
+$('redeem').onclick = () => call('redeem');
+$('phone').oninput = () => { if (shown) { $('grid').innerHTML = ''; $('msg').textContent = 'Tap “Show card”.'; shown = ''; } };
+</script>
+</body>
+</html>

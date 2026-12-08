@@ -15,7 +15,6 @@ button{background:#ff2e93;color:#000;font-weight:800}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0}
 .slot{aspect-ratio:1;border-radius:50%;border:2px dashed #666;display:grid;place-items:center}
 .on{border:0;background:radial-gradient(circle,#000 0 22%,#ff2e93 24% 62%,#d99a45 64%)}
-details{margin-top:32px;color:#ffc83d}
 </style>
 </head>
 <body>
@@ -25,12 +24,6 @@ details{margin-top:32px;color:#ffc83d}
   <button id="show">Show my card</button>
   <div class="grid" id="grid"></div>
   <p id="msg" aria-live="polite">Collect 9 donuts, get the next treat free.</p>
-  <details>
-    <summary>Staff only</summary>
-    <input id="pin" type="password" inputmode="numeric" placeholder="Staff PIN" aria-label="Staff PIN">
-    <button id="stamp">Add stamp</button>
-    <button id="redeem">Redeem free treat</button>
-  </details>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -42,7 +35,7 @@ async function call(action) {
   buttons.forEach(b => b.disabled = true);
   try {
     const r = action
-      ? await fetch('/api/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, action, pin: $('pin').value }) })
+      ? null
       : await fetch('/api/card?phone=' + phone);
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
@@ -54,8 +47,6 @@ async function call(action) {
   buttons.forEach(b => b.disabled = false);
 }
 $('show').onclick = () => call();
-$('stamp').onclick = () => call('stamp');
-$('redeem').onclick = () => call('redeem');
 $('phone').oninput = () => { if (shown) { $('grid').innerHTML = ''; $('msg').textContent = 'Tap “Show my card”.'; shown = ''; } };
 </script>
 </body>
