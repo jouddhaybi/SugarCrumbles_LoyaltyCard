@@ -1,0 +1,152 @@
+:root {
+  --card: #f9e9d0;
+  --dark: #1d0b04;
+  --dark2: #3f190a;
+  --btn: #a65527;
+  --accent: #d4925d;
+  --soft: #eac196;
+  --cream: #f9e9d0;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--dark2);
+  font-family: "Fredoka", system-ui, sans-serif;
+  line-height: 1.45;
+}
+.wrap {
+  max-width: 480px;
+  margin: 0 auto;
+  padding-bottom: 40px;
+}
+.homeImg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.staffbar {
+  background: var(--dark);
+  color: var(--soft);
+  text-align: center;
+  padding: 10px 18px;
+  font-weight: 600;
+  border-bottom: 2px solid var(--btn);
+}
+main {
+  padding: 22px 18px 0;
+}
+.card {
+  background: var(--card);
+  border: 2px solid var(--btn);
+  border-radius: 18px;
+  padding: 20px 16px;
+  text-align: center;
+}
+h1 {
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 2.1rem;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--dark);
+}
+.script {
+  font-family: "Kaushan Script", cursive;
+  color: var(--btn);
+  font-size: 1.3rem;
+  margin: 2px 0 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  max-width: 300px;
+  margin: 20px auto;
+}
+.slot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px dashed var(--btn);
+  background: #fff;
+}
+.slot.on {
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--card) 0 24%,
+    var(--dark2) 25% 28%,
+    var(--btn) 29% 70%,
+    var(--accent) 72% 100%
+  );
+}
+#msg {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--dark);
+}
+.form {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+input,
+button {
+  width: 100%;
+  font: 500 1.05rem "Fredoka", sans-serif;
+  border-radius: 999px;
+  padding: 12px 18px;
+  border: 2px solid var(--btn);
+}
+input {
+  background: #fff;
+  color: var(--dark);
+  text-align: center;
+}
+input::placeholder {
+  color: var(--accent);
+}
+button {
+  background: var(--btn);
+  color: var(--cream);
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(1.08);
+}
+button.sec {
+  background: #fff;
+  color: var(--dark2);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--dark);
+  outline-offset: 2px;
+}
+footer {
+  text-align: center;
+  margin-top: 36px;
+  padding: 0 18px;
+  color: var(--dark2);
+}
+footer .script {
+  font-size: 1.5rem;
+}
+footer a {
+  color: var(--btn);
+  font-weight: 600;
+}
