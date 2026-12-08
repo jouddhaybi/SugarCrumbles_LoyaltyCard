@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sugar Grumbles loyalty card</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:16px/1.5 system-ui,sans-serif;text-align:center}
+main{max-width:400px;margin:auto;padding:24px 16px}
+h1{color:#ff2e93;margin:0 0 12px}
+input,button{width:100%;padding:12px;margin-top:8px;border-radius:12px;border:2px solid #ff2e93;font:inherit}
+input{background:#000;color:#fff}
+button{background:#ff2e93;color:#000;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0}
+.slot{aspect-ratio:1;border-radius:50%;border:2px dashed #666;display:grid;place-items:center}
+.on{border:0;background:radial-gradient(circle,#000 0 22%,#ff2e93 24% 62%,#d99a45 64%)}
+details{margin-top:32px;color:#ffc83d}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sugar Grumbles</h1>
+  <input id="phone" type="tel" placeholder="Your phone number" aria-label="Phone number">
+  <button id="show">Show my card</button>
+  <div class="grid" id="grid"></div>
+  <p id="msg" aria-live="polite">Collect 9 donuts, get the next treat free.</p>
+  <details>
+    <summary>Staff only</summary>
+    <input id="pin" type="password" inputmode="numeric" placeholder="Staff PIN" aria-label="Staff PIN">
+    <button id="stamp">Add stamp</button>
+    <button id="redeem">Redeem free treat</button>
+  </details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+try { $('phone').value = localStorage.getItem('sg-phone') || ''; } catch (e) {}
+let shown = '';
+async function call(action) {
+  const phone = $('phone').value.replace(/\D/g, '');
+  const buttons = document.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const r = action
+      ? await fetch('/api/card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, action, pin: $('pin').value }) })
+      : await fetch('/api/card?phone=' + phone);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    shown = phone;
+    $('grid').innerHTML = Array.from({ length: d.goal }, (_, i) => `<div class="slot ${i < d.stamps ? 'on' : ''}"></div>`).join('');
+    $('msg').textContent = d.stamps >= d.goal ? 'Your free treat is ready!' : `${d.stamps} of ${d.goal} stamps`;
+    if (!action) try { localStorage.setItem('sg-phone', phone); } catch (e) {}
+  } catch (e) { $('msg').textContent = e.message; }
+  buttons.forEach(b => b.disabled = false);
+}
+$('show').onclick = () => call();
+$('stamp').onclick = () => call('stamp');
+$('redeem').onclick = () => call('redeem');
+$('phone').oninput = () => { if (shown) { $('grid').innerHTML = ''; $('msg').textContent = 'Tap “Show my card”.'; shown = ''; } };
+</script>
+</body>
+</html>
