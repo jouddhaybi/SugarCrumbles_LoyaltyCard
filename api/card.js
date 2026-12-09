@@ -29,6 +29,8 @@ export default async function handler(req, res) {
       }
       if (input.action === "stamp") {
         if ((await redis("INCR", key)) > GOAL) await redis("SET", key, GOAL);
+      } else if (input.action === "unstamp") {
+        if (Number(await redis("GET", key)) > 0) await redis("DECR", key);
       } else if (input.action === "redeem") {
         if (Number(await redis("GET", key)) < GOAL)
           return res.status(400).json({ error: "Card is not full yet" });

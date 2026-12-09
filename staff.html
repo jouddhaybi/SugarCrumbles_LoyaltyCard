@@ -24,20 +24,6 @@
       <img class="homeImg" src="images/Home.webp" alt="Sugar Grumbles" />
       <div class="staffbar">Staff only</div>
       <main>
-        <section class="card" aria-label="Customer card" style="margin-top: 18px">
-          <div class="cardhead">
-            <h1>Customer card</h1>
-            <p class="count" id="count" aria-live="polite"></p>
-          </div>
-          <div class="grid" id="grid" role="img"></div>
-          <p id="msg" aria-live="polite">
-            Scan the customer’s code or type their number.
-          </p>
-        </section>
-        <div class="scanner" id="scanner" hidden>
-          <video id="video" playsinline muted></video>
-          <button id="cancelScan" class="sec" type="button">Cancel scan</button>
-        </div>
         <div class="panel">
           <input
             id="pin"
@@ -47,20 +33,39 @@
             aria-label="Staff PIN"
             autocomplete="off"
           />
-          <button id="scan" type="button">Scan customer code</button>
-          <input
-            id="phone"
-            type="tel"
-            placeholder="Customer phone number"
-            aria-label="Customer phone number"
-          />
-          <button id="show" class="sec">Show card</button>
-          <button id="stamp" class="dark">Add stamp</button>
-          <button id="redeem" class="sec">Redeem free treat</button>
-          <button id="forget" class="link" type="button">
-            Forget PIN on this phone
-          </button>
+          <form id="find" class="find">
+            <input
+              id="phone"
+              type="tel"
+              placeholder="Customer phone number"
+              aria-label="Customer phone number"
+              enterkeyhint="go"
+            />
+            <button class="go" type="submit" aria-label="Show card">&#10140;</button>
+          </form>
+          <button id="scan" class="dark" type="button">Scan customer code</button>
         </div>
+        <div class="scanner" id="scanner" hidden>
+          <video id="video" playsinline muted></video>
+          <button id="cancelScan" class="sec" type="button">Cancel scan</button>
+        </div>
+        <p id="msg" class="staffmsg" aria-live="polite" hidden></p>
+        <section id="result" hidden>
+          <div class="card" aria-label="Customer card">
+            <div class="cardhead">
+              <h1>Customer card</h1>
+              <p class="count" id="count" aria-live="polite"></p>
+            </div>
+            <div class="grid" id="grid" role="img"></div>
+          </div>
+          <div class="duo">
+            <button id="unstamp" class="sec" type="button">Remove stamp</button>
+            <button id="stamp" class="dark" type="button">Add stamp</button>
+          </div>
+          <button id="redeem" class="gold" type="button" hidden>
+            Redeem free treat
+          </button>
+        </section>
       </main>
     </div>
     <script src="lib/jsQR.js"></script>
@@ -70,12 +75,15 @@
       const PIN_KEY = "sg-staff-pin";
       let shown = "";
 
-      renderCard($("grid"), 0, GOAL, true);
-
       // The PIN is remembered on this phone after it works once.
       try {
         $("pin").value = localStorage.getItem(PIN_KEY) || "";
       } catch (e) {}
+
+      function say(t) {
+        $("msg").textContent = t;
+        $("msg").hidden = !t;
+      }
 
       async function call(action) {
         const phone = $("phone").value.replace(/\D/g, "");
@@ -106,21 +114,22 @@
           shown = phone;
           renderCard($("grid"), d.stamps, d.goal, false);
           $("count").textContent = `${d.stamps} of ${d.goal}`;
+          $("result").hidden = false;
+          $("unstamp").disabled = d.stamps === 0;
           const full = d.stamps >= d.goal;
-          if (action === "redeem") {
-            $("msg").textContent = "Redeemed. The card starts again.";
-          } else if (full) {
-            $("msg").textContent =
-              "Card is full. Give the free treat, then tap Redeem.";
-          } else if (action === "stamp") {
-            $("msg").textContent = `Stamp added. ${stampsLeftText(d.stamps, d.goal)}.`;
-          } else {
-            $("msg").textContent = stampsLeftText(d.stamps, d.goal);
-          }
+          $("redeem").hidden = !full;
+          $("stamp").hidden = full;
+          let text = "";
+          if (action === "redeem") text = "Redeemed. The card starts again.";
+          else if (full) text = "Card is full. Give the free treat, then tap Redeem.";
+          else if (action === "stamp") text = `Stamp added. ${stampsLeftText(d.stamps, d.goal)}.`;
+          else if (action === "unstamp") text = `Stamp removed. ${stampsLeftText(d.stamps, d.goal)}.`;
+          say(text);
         } catch (e) {
-          $("msg").textContent = e.message;
+          say(e.message);
         }
         buttons.forEach((b) => (b.disabled = false));
+        if (shown) $("unstamp").disabled = $("count").textContent.startsWith("0 ");
       }
 
       // Camera scanner for the customer's code.
@@ -141,8 +150,7 @@
 
       async function startScan() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          $("msg").textContent =
-            "This browser can’t use the camera. Type the number instead.";
+          say("This browser can’t use the camera. Type the number instead.");
           return;
         }
         try {
@@ -151,8 +159,7 @@
             audio: false
           });
         } catch (e) {
-          $("msg").textContent =
-            "Allow camera access to scan, or type the number instead.";
+          say("Allow camera access to scan, or type the number instead.");
           return;
         }
         const video = $("video");
@@ -163,7 +170,7 @@
           await video.play();
         } catch (e) {}
         $("scanner").hidden = false;
-        $("msg").textContent = "Point the camera at the customer’s code.";
+        say("Point the camera at the customer’s code.");
         scanning = true;
         requestAnimationFrame(tick);
       }
@@ -192,38 +199,31 @@
         stopScan();
         $("phone").value = phone;
         await call();
-        if (shown === phone && !$("msg").textContent.startsWith("Card is full")) {
-          $("msg").textContent += ". Tap Add stamp.";
-        }
+        if (shown === phone) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
       $("scan").onclick = startScan;
       $("cancelScan").onclick = () => {
         stopScan();
-        $("msg").textContent = "Scan cancelled.";
+        say("Scan cancelled.");
       };
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) stopScan();
       });
       window.addEventListener("pagehide", stopScan);
 
-      $("show").onclick = () => call();
-      $("stamp").onclick = () => call("stamp");
-      $("redeem").onclick = () => call("redeem");
-      $("forget").onclick = () => {
-        try {
-          localStorage.removeItem(PIN_KEY);
-        } catch (e) {}
-        $("pin").value = "";
-        $("msg").textContent = "PIN forgotten on this phone.";
+      $("find").onsubmit = (e) => {
+        e.preventDefault();
+        call();
       };
+      $("stamp").onclick = () => call("stamp");
+      $("unstamp").onclick = () => call("unstamp");
+      $("redeem").onclick = () => call("redeem");
       $("phone").oninput = () => {
-        if (shown) {
-          renderCard($("grid"), 0, GOAL, true);
-          $("count").textContent = "";
-          $("msg").textContent = "Tap “Show card”.";
-          shown = "";
-        }
+        // A different number: hide the old card until it is looked up.
+        shown = "";
+        $("result").hidden = true;
+        say("");
       };
     </script>
   </body>

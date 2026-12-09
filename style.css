@@ -304,3 +304,46 @@ footer a {
   color: var(--caramel);
   font-weight: 600;
 }
+
+/* Staff page */
+.find {
+  position: relative;
+}
+.find input {
+  padding-right: 62px;
+}
+button.go {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 54px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 1.2rem;
+}
+.staffmsg {
+  margin: 14px 4px 0;
+  text-align: center;
+  font-weight: 500;
+}
+.staffmsg[hidden],
+#result[hidden],
+button[hidden] {
+  display: none;
+}
+#result {
+  margin-top: 18px;
+}
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+button.gold {
+  margin-top: 14px;
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
