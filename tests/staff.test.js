@@ -31,6 +31,15 @@ globalThis.fetch = async (url, init) => {
   const fail = (m) => new Response(JSON.stringify({ message: m, code: "P0001" }), { status: 400 });
   if (path === "rpc/check_pin") return ok(db.pins[b.p_kind] === b.p_pin);
   if (path === "settings_private") return ok([{ staff_pin_hash: db.hashes.staff }]);
+  if (path === "customers") {
+    const like = u.searchParams.get("phone");
+    const lim = Number(u.searchParams.get("limit")), off = Number(u.searchParams.get("offset"));
+    assert.equal(u.searchParams.get("select"), "name,phone,stamps", "staff list only gets name, phone, stamps");
+    let rows = Object.values(db.customers).slice().reverse();
+    if (like) rows = rows.filter((c) => c.phone.includes(like.replace(/^like\.\*|\*$/g, "")));
+    return ok(rows.slice(off, off + lim).map(({ name, phone, stamps }) => ({ name, phone, stamps })));
+  }
+  if (path === "settings") return ok([{ stamps_goal: db.goal }]);
   if (path === "rpc/get_card") {
     const c = db.customers[b.p_phone];
     return ok(c ? { ...c, goal: db.goal, reward: null, reward_ar: null } : null);
@@ -138,4 +147,30 @@ test("there is no reset or redeem for staff", async () => {
   for (const a of ["reset", "redeem"]) {
     assert.equal((await call(a, { method: "POST", cookie, body: { phone: "70111222" } })).status, 404);
   }
+});
+
+test("list every card, newest first, and search by part of the phone", async () => {
+  const { cookie } = await login();
+  db.customers["71333444"] = { name: "Sami", phone: "71333444", stamps: 0 };
+  let r = await call("cards", { cookie });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.cards.map((c) => c.phone), ["71333444", "70111222"]);
+  assert.equal(r.body.goal, 9);
+  assert.equal(r.body.more, false);
+  r = await call("cards", { cookie, q: { q: "111 2" } });
+  assert.deepEqual(r.body.cards.map((c) => c.name), ["Rana"]);
+  r = await call("cards", { cookie, q: { q: "*,)" } });
+  assert.equal(r.body.cards.length, 2, "only digits are used for the search");
+  assert.equal((await call("cards", {})).status, 401, "needs the staff login");
+});
+
+test("the card list comes in pages of 50", async () => {
+  const { cookie } = await login();
+  for (let i = 0; i < 60; i++) db.customers["7600" + String(i).padStart(4, "0")] = { name: "C" + i, phone: "7600" + String(i).padStart(4, "0"), stamps: 0 };
+  let r = await call("cards", { cookie });
+  assert.equal(r.body.cards.length, 50);
+  assert.equal(r.body.more, true);
+  r = await call("cards", { cookie, q: { page: "1" } });
+  assert.equal(r.body.cards.length, 11);
+  assert.equal(r.body.more, false);
 });

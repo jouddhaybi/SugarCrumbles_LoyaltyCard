@@ -14,7 +14,9 @@
       noCam: "This browser can’t use the camera. Type the number instead.",
       allowCam: "Allow camera access to scan, or type the number instead.",
       point: "Point the camera at the customer’s code.", cancelled: "Scan cancelled.",
-      free: "Free", label: function (s, g) { return s + " of " + g + " stamps"; }
+      free: "Free", label: function (s, g) { return s + " of " + g + " stamps"; },
+      all: "All cards", found: "Cards matching", none: "No cards yet.", noMatch: "No card has this number.", more: "Show more",
+      listErr: "Couldn't load the cards. Check the connection and try again."
     },
     ar: {
       toggle: "English", bar: "للموظفين فقط", lPin: "رمز الموظفين", login: "دخول", logout: "خروج",
@@ -28,7 +30,9 @@
       noCam: "هذا المتصفح لا يستطيع استخدام الكاميرا. اكتب الرقم بدلًا من ذلك.",
       allowCam: "اسمح باستخدام الكاميرا للمسح، أو اكتب الرقم.",
       point: "وجّه الكاميرا نحو رمز الزبون.", cancelled: "تم إلغاء المسح.",
-      free: "مجاني", label: function (s, g) { return s + " من " + g + " أختام"; }
+      free: "مجاني", label: function (s, g) { return s + " من " + g + " أختام"; },
+      all: "كل البطاقات", found: "البطاقات المطابقة", none: "لا توجد بطاقات بعد.", noMatch: "لا توجد بطاقة بهذا الرقم.", more: "أظهر المزيد",
+      listErr: "تعذّر تحميل البطاقات. حاول مرة أخرى."
     }
   };
   function line(l, c) {
@@ -58,6 +62,56 @@
       });
     });
   }
+
+  /* ---- list of every card, filtered by what is typed in the phone box ---- */
+  var list = { q: "", page: 0, rows: [], more: false, goal: 9, err: false, seq: 0 }, timer = null;
+  function loadList(reset) {
+    var q = $("phone").value.replace(/\D/g, "");
+    if (reset) { list.q = q; list.page = 0; list.rows = []; }
+    var mine = ++list.seq;
+    return api("cards", { q: "&q=" + list.q + "&page=" + list.page }).then(function (d) {
+      if (mine !== list.seq) return;
+      list.rows = list.rows.concat(d.cards); list.more = d.more; list.goal = d.goal; list.err = false;
+      renderList();
+    }, function (e) {
+      if (mine !== list.seq) return;
+      if (e && e.status === 401) { loggedOut(); return; }
+      list.err = true; renderList();
+    });
+  }
+  function renderList() {
+    var t = u();
+    $("list").hidden = state !== "work";
+    $("listTitle").textContent = list.q ? t.found : t.all;
+    var ul = $("rows");
+    ul.innerHTML = "";
+    list.rows.forEach(function (c) {
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "row"; b.dataset.phone = c.phone;
+      var n = document.createElement("span"); n.className = "rn"; n.textContent = c.name || "";
+      var p = document.createElement("span"); p.className = "rp"; p.dir = "ltr"; p.textContent = c.phone;
+      var k = document.createElement("span"); k.className = "rs"; k.dir = "ltr";
+      k.textContent = Math.min(c.stamps, list.goal) + " / " + list.goal;
+      if (c.stamps >= list.goal) k.classList.add("full");
+      b.appendChild(n); b.appendChild(p); b.appendChild(k);
+      if (card && card.phone === c.phone) b.setAttribute("aria-current", "true");
+      li.appendChild(b); ul.appendChild(li);
+    });
+    var m = list.err ? t.listErr : !list.rows.length ? (list.q ? t.noMatch : t.none) : "";
+    $("listMsg").textContent = m; $("listMsg").hidden = !m;
+    $("more").textContent = t.more;
+    $("more").hidden = !list.more || list.err;
+  }
+  $("rows").addEventListener("click", function (e) {
+    var b = e.target.closest(".row");
+    if (!b || busy) return;
+    $("phone").value = b.dataset.phone;
+    find(b.dataset.phone).then(function () {
+      if (card) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  $("more").onclick = function () { list.page++; loadList(false); };
 
   function render() {
     var t = u();
@@ -89,10 +143,12 @@
     }
     document.querySelectorAll("#work button").forEach(function (b) { b.disabled = busy; });
     say(msgKey, msgArg);
+    renderList();
   }
 
   function loggedOut() {
     state = "login"; card = null; busy = false; stopScan();
+    list.rows = []; list.seq++;
     render();
     $("pin").focus();
   }
@@ -123,6 +179,7 @@
     api("stamp", { body: { phone: card.phone, change: delta } }).then(function (c) {
       busy = false; card = c;
       say(delta > 0 ? "added" : "removed", c);
+      list.rows.forEach(function (r) { if (r.phone === c.phone) r.stamps = c.stamps; });
       render();
     }, failed);
   }
@@ -132,7 +189,7 @@
     if (busy) return;
     busy = true; say(null); render();
     api("login", { body: { pin: $("pin").value.trim() } }).then(function () {
-      busy = false; state = "work"; $("pin").value = ""; render(); $("phone").focus();
+      busy = false; state = "work"; $("pin").value = ""; render(); loadList(true); $("phone").focus();
     }, function (err) {
       busy = false;
       say(err.status === 401 ? "wrongPin" : "error");
@@ -146,7 +203,11 @@
   $("find").addEventListener("submit", function (e) { e.preventDefault(); if (!busy) find($("phone").value); });
   $("stamp").onclick = function () { change(1); };
   $("unstamp").onclick = function () { change(-1); };
-  $("phone").oninput = function () { card = null; say(null); render(); };
+  $("phone").oninput = function () {
+    card = null; say(null); render();
+    clearTimeout(timer);
+    timer = setTimeout(function () { loadList(true); }, 250);
+  };
   $("lang").onclick = function () {
     lang = lang === "en" ? "ar" : "en";
     try { localStorage.setItem("sg-lang", lang); } catch (e) {}
@@ -205,5 +266,5 @@
 
   // Already logged in on this phone?
   render();
-  api("me").then(function () { state = "work"; render(); }, function () { loggedOut(); });
+  api("me").then(function () { state = "work"; render(); loadList(true); }, function () { loggedOut(); });
 })();

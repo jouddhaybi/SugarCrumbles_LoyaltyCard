@@ -408,3 +408,74 @@ html[lang="ar"] h1 {
 #msg.staffmsg {
   color: var(--ink);
 }
+
+/* Staff: list of every card */
+.cards {
+  margin-top: 22px;
+}
+.cards[hidden],
+#more[hidden],
+#listMsg[hidden] {
+  display: none;
+}
+.cards h2 {
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 1.3rem;
+  margin: 0 4px 10px;
+}
+html[lang="ar"] .cards h2 {
+  font-family: "Cairo", sans-serif;
+  font-weight: 700;
+}
+.cards ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+button.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "n s" "p s";
+  align-items: center;
+  gap: 0 12px;
+  text-align: start;
+  border-radius: 18px;
+  padding: 10px 16px;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid transparent;
+  box-shadow: 0 6px 14px -12px rgba(42, 18, 9, 0.6);
+}
+button.row[aria-current="true"] {
+  border-color: var(--caramel);
+}
+.row .rn {
+  grid-area: n;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .rp {
+  grid-area: p;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #7a4a2a;
+  text-align: start;
+}
+.row .rs {
+  grid-area: s;
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 1.2rem;
+  color: var(--caramel);
+}
+.row .rs.full {
+  color: #b07d12;
+}
+#more {
+  margin-top: 10px;
+}

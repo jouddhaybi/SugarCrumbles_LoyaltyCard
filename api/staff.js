@@ -2,6 +2,7 @@
 //   login   POST {pin}            -> checks the STAFF PIN, sets the staff cookie
 //   logout  POST                  -> clears it
 //   me      GET                   -> 200 when logged in
+//   cards   GET  ?q=&page=        -> every card, newest first, 50 a page; q = part of the phone
 //   card    GET  ?phone=          -> { name, phone, stamps, goal, reward } or 404
 //   stamp   POST {phone, change}  -> change is 1 (add) or -1 (remove); saved as "staff"
 // Resetting a full card is for the owner only (owner dashboard).
@@ -43,6 +44,23 @@ async function card(phone) {
   return { name: c.name, phone: c.phone, stamps: c.stamps, goal: c.goal, reward: c.reward, reward_ar: c.reward_ar };
 }
 
+export const PAGE_SIZE = 50;
+
+// All cards, newest first. q filters by digits anywhere in the phone.
+export async function listCards(q, page) {
+  const digits = String(q ?? "").replace(/\D/g, "").slice(0, 15);
+  const p = Math.max(0, Math.floor(Number(page)) || 0);
+  let filter = "select=name,phone,stamps&order=created_at.desc,id.desc";
+  if (digits) filter += `&phone=like.*${digits}*`;
+  filter += `&limit=${PAGE_SIZE + 1}&offset=${p * PAGE_SIZE}`;
+  const [rows, st] = await Promise.all([
+    select("customers", filter),
+    select("settings", "id=eq.1&select=stamps_goal")
+  ]);
+  const goal = (st && st[0] && st[0].stamps_goal) || 9;
+  return { cards: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE, page: p, goal };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const a = action(req);
@@ -69,6 +87,10 @@ export default async function handler(req, res) {
     }
 
     if (a === "me" && req.method === "GET") return res.json({ ok: true });
+
+    if (a === "cards" && req.method === "GET") {
+      return res.json(await listCards(query(req, "q"), query(req, "page")));
+    }
 
     if (a === "card" && req.method === "GET") {
       const c = await card(cleanPhone(query(req, "phone")));
