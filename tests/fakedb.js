@@ -1,0 +1,144 @@
+// A small in-memory stand-in for the Supabase REST API, used by the tests
+// (and by the local browser check). It understands only what api/ uses.
+export function createFakeDb() {
+  const db = {
+    settings: { id: 1, business_name: "Sugar Crumbles", business_name_ar: null, logo_url: null,
+      stamps_goal: 9, reward_text: null, reward_text_ar: null, whatsapp: "96170028357",
+      delivery_fee: 50000, exchange_rate: 90000 },
+    pins: { owner: "5678", staff: "1234" },
+    hashes: { owner: "hash-5678", staff: "hash-1234" },
+    categories: [
+      { id: 1, name: "Sweets", name_ar: "حلويات", sort_order: 1, active: true },
+      { id: 2, name: "Drinks", name_ar: "مشروبات", sort_order: 2, active: true }
+    ],
+    products: [
+      { id: 1, category_id: 1, name: "Crepe", name_ar: "كريب", description: null, description_ar: null, price: 0, image_url: null, active: true, sort_order: 1 },
+      { id: 2, category_id: 1, name: "Waffle", name_ar: "وافل", description: null, description_ar: null, price: 315000, image_url: null, active: true, sort_order: 2 },
+      { id: 3, category_id: 2, name: "Iced latte", name_ar: "لاتيه مثلج", description: null, description_ar: null, price: 270000, image_url: null, active: true, sort_order: 1 }
+    ],
+    product_flavors: [
+      { id: 1, product_id: 1, name: "Normal", name_ar: "عادي", price: 315000, active: true, sort_order: 1 },
+      { id: 2, product_id: 1, name: "Nutella", name_ar: "نوتيلا", price: 360000, active: true, sort_order: 2 }
+    ],
+    product_toppings: [
+      { id: 1, product_id: 1, name: "Banana", name_ar: "موز", price: 45000, active: true, sort_order: 1 }
+    ],
+    nextId: 100,
+    calls: []
+  };
+
+  const fail = (msg, code = "P0001", status = 400) =>
+    new Response(JSON.stringify({ message: msg, code }), { status });
+  const ok = (data) => new Response(JSON.stringify(data), { status: 200 });
+
+  // Same rules as the save_product database function.
+  function saveProduct(p) {
+    const name = String(p.name || "").trim();
+    if (!name) return fail("Product name (English) is required");
+    if (Number(p.price) < 0) return fail("Price can't be negative");
+    if (p.category_id && !db.categories.some((c) => c.id === p.category_id)) return fail("That category no longer exists");
+    let prod;
+    if (!p.id) {
+      const same = db.products.filter((x) => x.category_id === (p.category_id ?? null));
+      prod = { id: db.nextId++, sort_order: same.length ? Math.max(...same.map((x) => x.sort_order)) + 1 : 1 };
+      db.products.push(prod);
+    } else {
+      prod = db.products.find((x) => x.id === p.id);
+      if (!prod) return fail("That product no longer exists");
+    }
+    Object.assign(prod, { category_id: p.category_id ?? null, name, name_ar: p.name_ar, description: p.description,
+      description_ar: p.description_ar, price: Number(p.price || 0), image_url: p.image_url, active: p.active !== false });
+    for (const kind of ["flavors", "toppings"]) {
+      const table = "product_" + kind;
+      const keep = [];
+      for (const [i, x] of (p[kind] || []).entries()) {
+        if (!String(x.name || "").trim()) return fail(`Every ${kind.slice(0, -1)} needs an English name`);
+        let row;
+        if (x.id) {
+          row = db[table].find((r) => r.id === x.id && r.product_id === prod.id);
+          if (!row) return fail(`A ${kind.slice(0, -1)} does not belong to this product`);
+        } else {
+          row = { id: db.nextId++, product_id: prod.id };
+          db[table].push(row);
+        }
+        Object.assign(row, { name: x.name.trim(), name_ar: x.name_ar, price: Number(x.price || 0), active: x.active !== false, sort_order: i + 1 });
+        keep.push(row.id);
+      }
+      db[table] = db[table].filter((r) => r.product_id !== prod.id || keep.includes(r.id));
+    }
+    return ok(prod.id);
+  }
+
+  // Tiny PostgREST query reader: eq / is.null filters, order, limit, embeds.
+  function query(rows, params) {
+    let out = rows.slice();
+    for (const [k, v] of params) {
+      if (["select", "order", "limit"].includes(k) || k.includes(".")) continue;
+      if (v.startsWith("eq.")) out = out.filter((r) => String(r[k]) === v.slice(3));
+      if (v === "is.null") out = out.filter((r) => r[k] === null);
+    }
+    const order = params.get("order");
+    if (order) {
+      const keys = order.split(",").map((s) => s.split("."));
+      out.sort((a, b) => {
+        for (const [f, dir] of keys) {
+          if (a[f] !== b[f]) return (a[f] < b[f] ? -1 : 1) * (dir === "desc" ? -1 : 1);
+        }
+        return 0;
+      });
+    }
+    if (params.get("limit")) out = out.slice(0, Number(params.get("limit")));
+    return out;
+  }
+
+  async function fetchFake(url, init) {
+    const u = new URL(url);
+    const path = u.pathname.replace("/rest/v1/", "");
+    const body = init.body ? JSON.parse(init.body) : null;
+    db.calls.push({ path, method: init.method, body, headers: init.headers });
+    if (path === "rpc/check_pin") return ok(db.pins[body.p_kind] === body.p_pin);
+    if (path === "rpc/set_pin") {
+      db.pins[body.p_kind] = body.p_pin;
+      db.hashes[body.p_kind] = "hash-" + body.p_pin;
+      return new Response("", { status: 200 });
+    }
+    if (path === "rpc/save_product") return saveProduct(body.p);
+    if (path === "settings_private") return ok([{ owner_pin_hash: db.hashes.owner }]);
+    if (path === "settings") {
+      if (init.method === "PATCH") Object.assign(db.settings, body);
+      return ok([db.settings]);
+    }
+    if (!["categories", "products"].includes(path)) return fail("not found", "PGRST", 404);
+    const table = db[path];
+    if (init.method === "GET") {
+      let rows = query(table, u.searchParams);
+      if (path === "products" && (u.searchParams.get("select") || "").includes("flavors:")) {
+        rows = rows.map((p) => ({ ...p,
+          flavors: db.product_flavors.filter((f) => f.product_id === p.id).sort((a, b) => a.sort_order - b.sort_order),
+          toppings: db.product_toppings.filter((f) => f.product_id === p.id).sort((a, b) => a.sort_order - b.sort_order) }));
+      }
+      return ok(rows);
+    }
+    if (init.method === "POST") {
+      const row = { id: db.nextId++, active: true, sort_order: 0, ...body };
+      table.push(row);
+      return ok([row]);
+    }
+    const hit = query(table, u.searchParams);
+    if (init.method === "PATCH") {
+      hit.forEach((r) => Object.assign(r, body));
+      return ok(hit);
+    }
+    if (init.method === "DELETE") {
+      db[path] = table.filter((r) => !hit.includes(r));
+      if (path === "products") {
+        db.product_flavors = db.product_flavors.filter((f) => !hit.some((h) => h.id === f.product_id));
+        db.product_toppings = db.product_toppings.filter((f) => !hit.some((h) => h.id === f.product_id));
+      }
+      return ok(hit);
+    }
+    return fail("bad method", "PGRST", 405);
+  }
+
+  return { db, fetchFake };
+}

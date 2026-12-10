@@ -3,9 +3,10 @@
 // Env: SUPABASE_URL, SUPABASE_SECRET_KEY
 
 export class DbError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code; // Postgres code, e.g. P0001 = a message raised on purpose
   }
 }
 
@@ -39,7 +40,7 @@ async function send(path, init) {
   }
   if (!r.ok) {
     const msg = (body && body.message) || `Database error (${r.status})`;
-    throw new DbError(msg, r.status);
+    throw new DbError(msg, r.status, body && body.code);
   }
   return body;
 }
@@ -60,5 +61,22 @@ export function update(table, query, values) {
     method: "PATCH",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify(values)
+  });
+}
+
+// Add one row and get it back.
+export function insert(table, values) {
+  return send(table, {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(values)
+  });
+}
+
+// Delete rows and get them back.
+export function remove(table, query) {
+  return send(`${table}?${query}`, {
+    method: "DELETE",
+    headers: { Prefer: "return=representation" }
   });
 }

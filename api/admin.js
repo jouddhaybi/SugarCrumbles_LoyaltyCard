@@ -5,7 +5,12 @@
 //   settings  GET                              -> editable settings
 //   settings  POST {stamps_goal, ...}          -> saves them
 //   pin       POST {kind, current_pin, new_pin} -> changes the owner or staff PIN
+//   products  GET                              -> categories + products with flavors/toppings
+//   product-save / product-active / product-delete / product-move      POST
+//   category-save / category-delete / category-move                    POST
 import { rpc, select, update, DbError } from "./_lib/db.js";
+import { InputError } from "./_lib/errors.js";
+import * as products from "./_lib/products.js";
 import {
   COOKIE,
   getCookie,
@@ -27,7 +32,16 @@ export const SETTINGS_FIELDS = [
   "exchange_rate"
 ];
 
-class InputError extends Error {}
+// Product and category actions: all POST, all need the owner logged in.
+const PRODUCT_ACTIONS = {
+  "product-save": products.saveProduct,
+  "product-active": products.setActive,
+  "product-delete": products.deleteProduct,
+  "product-move": products.moveProduct,
+  "category-save": products.saveCategory,
+  "category-delete": products.deleteCategory,
+  "category-move": products.moveCategory
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -198,9 +212,20 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
+    if (a === "products" && req.method === "GET") {
+      return res.json(await products.list());
+    }
+
+    if (PRODUCT_ACTIONS[a] && req.method === "POST") {
+      return res.json(await PRODUCT_ACTIONS[a](body(req)));
+    }
+
     return res.status(404).json({ error: "Unknown action" });
   } catch (e) {
     if (e instanceof InputError) return res.status(400).json({ error: e.message });
+    // A message the database raised on purpose (e.g. "Product name is required").
+    if (e instanceof DbError && e.code === "P0001")
+      return res.status(400).json({ error: e.message });
     console.error("admin api error:", e && e.message);
     return res.status(500).json({ error: "Server error. Please try again." });
   }
