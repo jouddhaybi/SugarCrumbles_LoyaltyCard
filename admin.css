@@ -1,0 +1,114 @@
+/* Owner dashboard. Colours are variables so each business's palette can replace them. */
+:root {
+  --ink: #2a1209;
+  --muted: #6b4a3a;
+  --main: #a65527;
+  --gold: #f2b84b;
+  --page: #fbf3e4;
+  --soft: #f3e5cc;
+  --line: #e6d3b3;
+  --ok: #2f6b3a;
+  --bad: #a3261c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Fredoka, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+[hidden] { display: none !important; }
+h1, h2 { margin: 0; }
+h1 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 34px; }
+h2 { font-weight: 600; font-size: 17px; }
+.muted { color: var(--muted); margin: 0; }
+.small { font-size: 13px; }
+.center { text-align: center; }
+svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Form parts */
+.field { display: flex; flex-direction: column; gap: 6px; }
+label { font-size: 14px; font-weight: 600; color: var(--muted); }
+input {
+  height: 48px; padding: 0 14px; border-radius: 12px;
+  border: 1.5px solid var(--line); background: #fff;
+  font: 400 16px Fredoka, sans-serif; color: var(--ink); width: 100%;
+}
+input:focus { outline: 3px solid var(--gold); outline-offset: 1px; border-color: var(--main); }
+input[aria-invalid="true"] { border-color: var(--bad); }
+.btn {
+  min-height: 44px; padding: 0 16px; border-radius: 12px;
+  background: var(--main); color: #fff; border: none;
+  font: 600 15px Fredoka, sans-serif;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.btn:disabled { opacity: 0.6; cursor: wait; }
+.btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn.dark { background: var(--ink); }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.btn.wide { width: 100%; min-height: 48px; font-size: 16px; }
+.msg { margin: 0; font-size: 14px; padding: 10px 12px; border-radius: 10px; background: #e7f2e8; color: var(--ok); }
+.msg.error { background: #fbe9e7; color: var(--bad); }
+
+/* Login */
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.loginbox {
+  width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--line);
+  border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 16px;
+}
+.loginbox h1 { text-align: center; font-size: 30px; }
+.loginbox .bizname { text-align: center; }
+.logo {
+  align-self: center; width: 80px; height: 80px; border-radius: 50%;
+  background: var(--soft); display: flex; align-items: center; justify-content: center;
+  font-size: 38px; overflow: hidden;
+}
+.logo img { width: 100%; height: 100%; object-fit: cover; }
+.logo.small { width: 44px; height: 44px; font-size: 22px; }
+
+/* Dashboard layout */
+.app { display: flex; min-height: 100vh; }
+.side {
+  width: 240px; flex: none; background: var(--ink); padding: 24px 16px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 6px 20px; }
+.brand span { font-family: "Lilita One", Fredoka, sans-serif; font-size: 20px; color: #fff; }
+.nav {
+  display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px;
+  border-radius: 12px; text-decoration: none; font: 500 16px Fredoka, sans-serif;
+  color: var(--soft); background: none; border: none; text-align: left; cursor: pointer; width: 100%;
+}
+.nav.on { background: var(--main); color: #fff; }
+.nav.soon { opacity: 0.55; cursor: default; }
+.nav em { margin-left: auto; font-style: normal; font-size: 12px; }
+.nav.out { margin-top: auto; }
+.nav:focus-visible { outline: 3px solid var(--gold); }
+.main { flex: 1; min-width: 0; padding: 32px 40px; }
+#settingsForm { display: flex; flex-direction: column; gap: 20px; max-width: 1000px; }
+.head { display: flex; align-items: center; gap: 12px; }
+.head h1 { flex: 1; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.box { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.pins { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* PIN dialog */
+dialog { border: none; border-radius: 20px; padding: 24px; width: min(420px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(42, 18, 9, 0.5); }
+#pinForm { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* Phones */
+@media (max-width: 760px) {
+  .app { flex-direction: column; }
+  .side { width: auto; flex-direction: row; flex-wrap: wrap; padding: 10px; gap: 4px; }
+  .brand { width: 100%; padding: 4px 6px 8px; }
+  .nav { width: auto; height: 40px; padding: 0 10px; font-size: 14px; }
+  .nav.soon { display: none; }
+  .nav.out { margin: 0 0 0 auto; }
+  .main { padding: 20px 16px; }
+  .cols { grid-template-columns: 1fr; }
+  h1 { font-size: 28px; }
+}

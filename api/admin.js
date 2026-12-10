@@ -1,0 +1,207 @@
+// Owner dashboard API. One function for all admin actions: /api/admin?a=<action>
+//   login     POST {pin}                       -> sets the login cookie
+//   logout    POST                             -> clears it
+//   me        GET                              -> who is logged in + business name
+//   settings  GET                              -> editable settings
+//   settings  POST {stamps_goal, ...}          -> saves them
+//   pin       POST {kind, current_pin, new_pin} -> changes the owner or staff PIN
+import { rpc, select, update, DbError } from "./_lib/db.js";
+import {
+  COOKIE,
+  getCookie,
+  loginCookie,
+  logoutCookie,
+  makeToken,
+  readToken,
+  pinVersion
+} from "./_lib/session.js";
+
+const WRONG_PIN_DELAY_MS = 800;
+
+export const SETTINGS_FIELDS = [
+  "stamps_goal",
+  "reward_text",
+  "reward_text_ar",
+  "whatsapp",
+  "delivery_fee",
+  "exchange_rate"
+];
+
+class InputError extends Error {}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function action(req) {
+  if (req.query && req.query.a) return String(req.query.a);
+  try {
+    return new URL(req.url, "http://x").searchParams.get("a") || "";
+  } catch {
+    return "";
+  }
+}
+
+function body(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  if (typeof req.body === "string") {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+async function ownerPinHash() {
+  const rows = await select("settings_private", "id=eq.1&select=owner_pin_hash");
+  return rows && rows[0] ? rows[0].owner_pin_hash : null;
+}
+
+// Is the request from a logged-in owner whose PIN has not changed since?
+async function loggedIn(req) {
+  const p = readToken(getCookie(req, COOKIE));
+  if (!p || p.role !== "owner") return false;
+  return p.v === pinVersion(await ownerPinHash());
+}
+
+function cleanPin(v) {
+  const s = String(v ?? "").trim();
+  return /^[0-9]{4,12}$/.test(s) ? s : null;
+}
+
+function toNumber(v, name) {
+  const n = Number(String(v ?? "").replace(/[,\s]/g, ""));
+  if (!Number.isFinite(n)) throw new InputError(`${name} must be a number`);
+  return n;
+}
+
+function text(v, name, max = 200) {
+  const s = String(v ?? "").trim();
+  if (s.length > max) throw new InputError(`${name} is too long`);
+  return s || null;
+}
+
+// Checks and tidies what the form sent. Throws InputError with a readable message.
+export function cleanSettings(input) {
+  const out = {};
+  if ("stamps_goal" in input) {
+    const n = toNumber(input.stamps_goal, "Stamps to fill a card");
+    if (!Number.isInteger(n) || n < 1 || n > 100)
+      throw new InputError("Stamps to fill a card must be a whole number from 1 to 100");
+    out.stamps_goal = n;
+  }
+  if ("reward_text" in input) out.reward_text = text(input.reward_text, "Reward (English)");
+  if ("reward_text_ar" in input)
+    out.reward_text_ar = text(input.reward_text_ar, "Reward (Arabic)");
+  if ("whatsapp" in input) {
+    const d = String(input.whatsapp ?? "").replace(/\D/g, "");
+    if (d.length < 7 || d.length > 15)
+      throw new InputError("WhatsApp number must have 7 to 15 digits, with the country code");
+    out.whatsapp = d;
+  }
+  if ("delivery_fee" in input) {
+    const n = toNumber(input.delivery_fee, "Delivery fee");
+    if (n < 0) throw new InputError("Delivery fee can't be negative");
+    out.delivery_fee = n;
+  }
+  if ("exchange_rate" in input) {
+    const n = toNumber(input.exchange_rate, "Rate");
+    if (n <= 0) throw new InputError("Rate must be more than 0");
+    out.exchange_rate = n;
+  }
+  if (!Object.keys(out).length) throw new InputError("Nothing to save");
+  return out;
+}
+
+function pick(row) {
+  const out = {};
+  for (const f of SETTINGS_FIELDS) out[f] = row[f];
+  return out;
+}
+
+async function readSettings() {
+  const rows = await select("settings", "id=eq.1&select=*");
+  if (!rows || !rows[0]) throw new DbError("Settings row is missing", 500);
+  return rows[0];
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const a = action(req);
+  try {
+    if (a === "login" && req.method === "POST") {
+      const pin = cleanPin(body(req).pin);
+      const ok = pin ? await rpc("check_pin", { p_kind: "owner", p_pin: pin }) : false;
+      if (ok !== true) {
+        await sleep(WRONG_PIN_DELAY_MS);
+        return res.status(401).json({ error: "Wrong PIN" });
+      }
+      const token = makeToken("owner", pinVersion(await ownerPinHash()));
+      res.setHeader("Set-Cookie", loginCookie(token));
+      return res.json({ ok: true });
+    }
+
+    if (a === "logout" && req.method === "POST") {
+      res.setHeader("Set-Cookie", logoutCookie());
+      return res.json({ ok: true });
+    }
+
+    // Everything below needs the owner to be logged in.
+    if (!(await loggedIn(req))) {
+      return res.status(401).json({ error: "Please log in" });
+    }
+
+    if (a === "me" && req.method === "GET") {
+      const s = await readSettings();
+      return res.json({
+        ok: true,
+        business_name: s.business_name,
+        business_name_ar: s.business_name_ar,
+        logo_url: s.logo_url
+      });
+    }
+
+    if (a === "settings" && req.method === "GET") {
+      return res.json({ settings: pick(await readSettings()) });
+    }
+
+    if (a === "settings" && req.method === "POST") {
+      const values = cleanSettings(body(req));
+      const rows = await update("settings", "id=eq.1", values);
+      return res.json({ ok: true, settings: pick(rows[0]) });
+    }
+
+    if (a === "pin" && req.method === "POST") {
+      const b = body(req);
+      const kind = b.kind === "staff" || b.kind === "owner" ? b.kind : null;
+      if (!kind) throw new InputError("Choose which PIN to change");
+      const current = cleanPin(b.current_pin);
+      const ok = current
+        ? await rpc("check_pin", { p_kind: "owner", p_pin: current })
+        : false;
+      if (ok !== true) {
+        await sleep(WRONG_PIN_DELAY_MS);
+        return res.status(403).json({ error: "Your current owner PIN is wrong" });
+      }
+      const next = cleanPin(b.new_pin);
+      if (!next) throw new InputError("The new PIN must be 4 to 12 digits");
+      // The two PINs must differ, or staff could open the owner dashboard.
+      const other = kind === "owner" ? "staff" : "owner";
+      if ((await rpc("check_pin", { p_kind: other, p_pin: next })) === true)
+        throw new InputError("The owner PIN and the staff PIN must be different");
+      await rpc("set_pin", { p_kind: kind, p_pin: next });
+      if (kind === "owner") {
+        // Old logins stop working; keep this one logged in with a fresh cookie.
+        const token = makeToken("owner", pinVersion(await ownerPinHash()));
+        res.setHeader("Set-Cookie", loginCookie(token));
+      }
+      return res.json({ ok: true });
+    }
+
+    return res.status(404).json({ error: "Unknown action" });
+  } catch (e) {
+    if (e instanceof InputError) return res.status(400).json({ error: e.message });
+    console.error("admin api error:", e && e.message);
+    return res.status(500).json({ error: "Server error. Please try again." });
+  }
+}
