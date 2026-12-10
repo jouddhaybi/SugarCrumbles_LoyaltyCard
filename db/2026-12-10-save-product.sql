@@ -26,7 +26,10 @@ begin
   if v_price < 0 then
     raise exception 'Price can''t be negative';
   end if;
-  if v_cat is not null and not exists (select 1 from public.categories where id = v_cat) then
+  if v_cat is null then
+    raise exception 'Choose a category';
+  end if;
+  if not exists (select 1 from public.categories where id = v_cat) then
     raise exception 'That category no longer exists';
   end if;
 

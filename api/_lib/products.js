@@ -22,6 +22,9 @@ const price = (v, name) => {
   if (n > 1e11) throw new InputError(`${name} is too big`);
   return Math.round(n);
 };
+const missing = (msg) => {
+  throw new InputError(msg);
+};
 const bool = (v, dflt = true) => (v === undefined || v === null ? dflt : v === true || v === "true");
 
 // Everything the Products tab needs, in display order.
@@ -59,9 +62,9 @@ export function cleanProduct(p) {
     throw new InputError("Photo link must start with https://");
   return {
     ...(p.id ? { id: id(p.id, "product") } : {}),
-    category_id: p.category_id ? id(p.category_id, "category") : null,
     name: text(p.name, "Name (English)", 80, true),
     name_ar: text(p.name_ar, "Name (Arabic)", 80),
+    category_id: p.category_id ? id(p.category_id, "category") : missing("Choose a category"),
     description: text(p.description, "Description (English)", 500),
     description_ar: text(p.description_ar, "Description (Arabic)", 500),
     price: price(p.price, "Item price"),

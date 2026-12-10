@@ -86,26 +86,28 @@ test("edit keeps, changes, reorders and removes flavors", async () => {
 test("bad product input is refused with a clear message", () => {
   const bad = [
     [{ name: "" }, /Name \(English\) is required/],
-    [{ name: "x", price: "-5" }, /can't be negative/],
-    [{ name: "x", price: "abc" }, /must be a number/],
-    [{ name: "x".repeat(81) }, /too long/],
-    [{ name: "x", image_url: "javascript:alert(1)" }, /https/],
-    [{ name: "x", flavors: [{ name: "" }] }, /Flavors 1: name \(English\) is required/],
-    [{ name: "x", toppings: [{ name: "t", price: -1 }] }, /Toppings 1: price can't be negative/],
-    [{ name: "x", flavors: "nope" }, /must be a list/],
-    [{ name: "x", category_id: "abc" }, /Unknown category/]
+    [{ name: "x", category_id: 1, price: "-5" }, /can't be negative/],
+    [{ name: "x", category_id: 1, price: "abc" }, /must be a number/],
+    [{ name: "x".repeat(81), category_id: 1 }, /too long/],
+    [{ name: "x", category_id: 1, image_url: "javascript:alert(1)" }, /https/],
+    [{ name: "x", category_id: 1, flavors: [{ name: "" }] }, /Flavors 1: name \(English\) is required/],
+    [{ name: "x", category_id: 1, toppings: [{ name: "t", price: -1 }] }, /Toppings 1: price can't be negative/],
+    [{ name: "x", category_id: 1, flavors: "nope" }, /must be a list/],
+    [{ name: "x", category_id: "abc" }, /Unknown category/],
+    [{ name: "x" }, /Choose a category/],
+    [{ name: "x", category_id: "" }, /Choose a category/]
   ];
   for (const [p, re] of bad) assert.throws(() => cleanProduct(p), re, JSON.stringify(p));
 });
 
 test("database messages reach the owner as readable errors", async () => {
-  const r = await post("product-save", { product: { id: 1, name: "Crepe", flavors: [{ id: 999, name: "Ghost" }] } });
+  const r = await post("product-save", { product: { id: 1, name: "Crepe", category_id: 1, flavors: [{ id: 999, name: "Ghost" }] } });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, "A flavor does not belong to this product");
 });
 
 test("price with no flavors and empty price saves as 0", async () => {
-  const r = await post("product-save", { product: { name: "Water", price: "" } });
+  const r = await post("product-save", { product: { name: "Water", category_id: 2, price: "" } });
   assert.equal(r.status, 200);
   assert.equal(fake.db.products.find((p) => p.id === r.body.id).price, 0);
 });
@@ -164,4 +166,12 @@ test("a category can only be deleted when empty", async () => {
   r = await post("category-delete", { id: 2 });
   assert.equal(r.status, 200);
   assert.equal(fake.db.categories.some((c) => c.id === 2), false);
+});
+
+test("a product can't be saved without a category", async () => {
+  const r = await post("product-save", { product: { name: "Lost", price: 1000 } });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, "Choose a category");
+  assert.equal(fake.db.products.some((p) => p.name === "Lost"), false);
+  assert.equal(fake.db.calls.filter((c) => c.path === "rpc/save_product").length, 0, "stopped before the database");
 });

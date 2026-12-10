@@ -283,9 +283,14 @@
       location.hash = "#products";
       return;
     }
+    if (isNew && !data.categories.length) {
+      location.hash = "#products";
+      setTimeout(() => show($("listMsg"), "Add a category first (press Categories), then add the product.", true), 50);
+      return;
+    }
     editing = p
       ? JSON.parse(JSON.stringify(p))
-      : { name: "", price: 0, active: true, category_id: filter !== "all" && filter !== "none" ? Number(filter) : (data.categories[0] || {}).id || null, flavors: [], toppings: [] };
+      : { name: "", price: 0, active: true, category_id: filter !== "all" && filter !== "none" ? Number(filter) : null, flavors: [], toppings: [] };
     $("view-product").hidden = false;
     $("productTitle").textContent = isNew ? "Add product" : "Edit product";
     show($("productMsg"), "");
@@ -298,7 +303,7 @@
     $("p_active").checked = editing.active !== false;
     const sel = $("p_category");
     sel.textContent = "";
-    sel.append(el("option", { value: "", text: "No category" }));
+    sel.append(el("option", { value: "", text: "Choose a category", disabled: true }));
     for (const c of data.categories) sel.append(el("option", { value: String(c.id), text: c.name + (c.active ? "" : " (hidden)") }));
     sel.value = editing.category_id ? String(editing.category_id) : "";
     updateUsd();
@@ -369,6 +374,10 @@
     if (!product.name.trim()) {
       show($("productMsg"), "Name (English) is required.", true);
       return $("p_name").focus();
+    }
+    if (!product.category_id) {
+      show($("productMsg"), "Choose a category.", true);
+      return $("p_category").focus();
     }
     $("productSave").disabled = true;
     try {

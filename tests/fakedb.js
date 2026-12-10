@@ -36,7 +36,8 @@ export function createFakeDb() {
     const name = String(p.name || "").trim();
     if (!name) return fail("Product name (English) is required");
     if (Number(p.price) < 0) return fail("Price can't be negative");
-    if (p.category_id && !db.categories.some((c) => c.id === p.category_id)) return fail("That category no longer exists");
+    if (!p.category_id) return fail("Choose a category");
+    if (!db.categories.some((c) => c.id === p.category_id)) return fail("That category no longer exists");
     let prod;
     if (!p.id) {
       const same = db.products.filter((x) => x.category_id === (p.category_id ?? null));
