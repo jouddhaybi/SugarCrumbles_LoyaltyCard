@@ -48,7 +48,8 @@ const GIFT_SVG =
   `</svg>`;
 
 // idle = true shows an empty placeholder card before a customer is loaded.
-function renderCard(grid, stamps, goal, idle) {
+// free = word under the gift (default "Free"), label = text for screen readers.
+function renderCard(grid, stamps, goal, idle, free, label) {
   let html = "";
   for (let i = 0; i < goal; i++) {
     if (i < stamps) {
@@ -58,12 +59,13 @@ function renderCard(grid, stamps, goal, idle) {
     }
   }
   const ready = stamps >= goal;
-  html += `<div class="slot gift${ready ? " ready" : ""}">${GIFT_SVG}<b>Free</b></div>`;
+  html += `<div class="slot gift${ready ? " ready" : ""}">${GIFT_SVG}<b></b></div>`;
   grid.innerHTML = html;
+  grid.querySelector(".gift b").textContent = free || "Free";
   grid.dataset.state = idle ? "idle" : "live";
   grid.setAttribute(
     "aria-label",
-    idle ? "Stamp card" : `${stamps} of ${goal} stamps${ready ? ", free treat ready" : ""}`
+    label || (idle ? "Stamp card" : `${stamps} of ${goal} stamps${ready ? ", free treat ready" : ""}`)
   );
 }
 

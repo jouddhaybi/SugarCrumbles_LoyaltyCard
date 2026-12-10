@@ -347,3 +347,60 @@ button.gold {
   border-color: var(--gold);
   color: var(--ink);
 }
+
+/* Customer card page (step 5) */
+.top {
+  position: relative;
+}
+button.lang {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  inset-inline-end: 12px;
+  width: auto;
+  padding: 7px 16px;
+  font-size: 0.95rem;
+  background: var(--choc);
+  border-color: var(--choc);
+  color: var(--cream);
+}
+html[lang="ar"] button.lang {
+  font-family: "Fredoka", sans-serif;
+}
+html[lang="ar"] body,
+html[lang="ar"] input,
+html[lang="ar"] button,
+html[lang="ar"] .script,
+html[lang="ar"] h1 {
+  font-family: "Cairo", "Fredoka", sans-serif;
+}
+html[lang="ar"] h1 {
+  font-weight: 700;
+}
+.panel[hidden],
+.hello[hidden],
+.err[hidden] {
+  display: none;
+}
+.lbl {
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: -4px;
+}
+.note {
+  margin: 0;
+  text-align: center;
+  font-weight: 500;
+}
+.hello {
+  position: relative;
+  margin: 10px 4px 0;
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--gold);
+}
+.err {
+  margin: 12px 0 0;
+  text-align: center;
+  color: #b3261e;
+  font-weight: 600;
+}

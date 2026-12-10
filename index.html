@@ -6,13 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Sugar Grumbles loyalty card</title>
+    <title>Sugar Crumbles loyalty card</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍩</text></svg>"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600&family=Kaushan+Script&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600&family=Kaushan+Script&family=Cairo:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
@@ -22,132 +22,64 @@
   </head>
   <body>
     <div class="wrap">
-      <img class="homeImg fade" src="images/Home.webp" alt="Sugar Grumbles" />
+      <div class="top">
+        <img class="homeImg fade" src="images/Home.webp" alt="Sugar Crumbles" />
+        <button type="button" class="lang" id="lang">عربي</button>
+      </div>
       <main>
-        <section class="card" aria-label="Loyalty card">
+        <section class="card" aria-labelledby="title">
           <div class="cardhead">
             <div>
-              <h1>Loyalty card</h1>
-              <p class="script">Collect 9 donuts, get a free treat</p>
+              <h1 id="title">Loyalty card</h1>
+              <p class="script" id="sub"></p>
             </div>
             <p class="count" id="count" aria-live="polite"></p>
           </div>
+          <p class="hello" id="hello" hidden></p>
           <div class="grid" id="grid" role="img"></div>
-          <p id="msg" aria-live="polite">
-            Enter your phone number to see your card.
-          </p>
+          <p id="msg" aria-live="polite"></p>
         </section>
+
         <section class="tile" id="qrbox" hidden>
-          <div class="qr" id="qr" role="img" aria-label="Your card code"></div>
-          <p class="qrcap">Show this code to the cashier</p>
+          <div class="qr" id="qr" role="img"></div>
+          <p class="qrcap" id="qrcap"></p>
         </section>
-        <div class="panel">
-          <input
-            id="phone"
-            type="tel"
-            placeholder="Your phone number"
-            aria-label="Phone number"
-          />
-          <button id="show">Show my card</button>
+
+        <!-- 1. Type your phone -->
+        <form class="panel" id="f-phone" novalidate>
+          <label class="lbl" for="phone" id="l-phone"></label>
+          <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="70 123 456" />
+          <button id="b-show" type="submit"></button>
+        </form>
+
+        <!-- 2. No card yet: add your name -->
+        <form class="panel" id="f-name" novalidate hidden>
+          <p class="note" id="newtext"></p>
+          <label class="lbl" for="name" id="l-name"></label>
+          <input id="name" autocomplete="name" maxlength="80" />
+          <button id="b-create" type="submit"></button>
+          <button id="b-back" type="button" class="link"></button>
+        </form>
+
+        <!-- 3. Card shown -->
+        <div class="panel" id="f-card" hidden>
+          <button id="b-other" type="button" class="link"></button>
         </div>
+
+        <p class="err" id="err" role="alert" hidden></p>
         <p class="tip" id="tip" hidden></p>
       </main>
       <footer>
-        <p class="script">Enjoy life, it’s delicious</p>
+        <p class="script" id="tag"></p>
         <p>
-          Follow us
-          <a href="https://www.instagram.com/sugarcrumbles.lb"
-            >@sugarcrumbles.lb</a
-          >
+          <span id="follow"></span>
+          <a href="https://www.instagram.com/sugarcrumbles.lb">@sugarcrumbles.lb</a>
         </p>
       </footer>
     </div>
     <script src="lib/qrcode.js"></script>
     <script src="card.js"></script>
-    <script>
-      const $ = (id) => document.getElementById(id);
-      try {
-        $("phone").value = localStorage.getItem("sg-phone") || "";
-      } catch (e) {}
-      let shown = "";
-
-      // Empty placeholder card until a customer is loaded.
-      renderCard($("grid"), 0, GOAL, true);
-
-      function drawQR(phone) {
-        try {
-          const qr = qrcode(0, "M");
-          qr.addData("SG:" + phone);
-          qr.make();
-          $("qr").innerHTML = qr.createSvgTag({
-            cellSize: 4,
-            margin: 2,
-            scalable: true
-          });
-          $("qrbox").hidden = false;
-        } catch (e) {
-          $("qrbox").hidden = true;
-        }
-      }
-
-      async function show() {
-        const phone = $("phone").value.replace(/\D/g, "");
-        const button = $("show");
-        button.disabled = true;
-        try {
-          const r = await fetch("/api/card?phone=" + phone);
-          const d = await r.json();
-          if (!r.ok) throw new Error(d.error);
-          shown = phone;
-          renderCard($("grid"), d.stamps, d.goal, false);
-          $("count").textContent = `${d.stamps} of ${d.goal}`;
-          $("msg").textContent =
-            d.stamps >= d.goal
-              ? "Your free treat is ready!"
-              : stampsLeftText(d.stamps, d.goal);
-          drawQR(phone);
-          try {
-            localStorage.setItem("sg-phone", phone);
-          } catch (e) {}
-        } catch (e) {
-          $("msg").textContent = e.message;
-        }
-        button.disabled = false;
-      }
-
-      (function () {
-        const ua = navigator.userAgent;
-        const installed =
-          window.matchMedia("(display-mode: standalone)").matches ||
-          navigator.standalone;
-        let text = "";
-        if (!installed) {
-          if (/iPhone|iPad|iPod/i.test(ua))
-            text =
-              "Keep this card on your phone: tap Share, then Add to Home Screen.";
-          else if (/Android/i.test(ua))
-            text =
-              "Keep this card on your phone: tap the menu (three dots), then Add to Home screen.";
-        }
-        if (text) {
-          $("tip").textContent = text;
-          $("tip").hidden = false;
-        }
-      })();
-
-      $("show").onclick = show;
-      $("phone").oninput = () => {
-        if (shown) {
-          renderCard($("grid"), 0, GOAL, true);
-          $("count").textContent = "";
-          $("qrbox").hidden = true;
-          $("msg").textContent = "Tap “Show my card”.";
-          shown = "";
-        }
-      };
-
-      // Returning customers see their card and code straight away.
-      if ($("phone").value.replace(/\D/g, "").length >= 7) show();
-    </script>
+    <script src="card-data.js"></script>
+    <script src="card-page.js"></script>
   </body>
 </html>
