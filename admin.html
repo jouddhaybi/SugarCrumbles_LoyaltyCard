@@ -52,9 +52,9 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>
           <span>Products</span>
         </a>
-        <a class="nav soon" href="#stats" aria-disabled="true">
+        <a class="nav" href="#stats" data-view="stats">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
-          <span>Statistics</span><em>soon</em>
+          <span>Statistics</span>
         </a>
         <a class="nav" href="#qr" data-view="qr">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4" /></svg>
@@ -130,6 +130,82 @@
             <div class="box">
               <h2>Recent stamp changes</h2>
               <ul class="history" id="cardHistory"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Statistics (step 9) -->
+        <section id="view-stats" class="view" hidden>
+          <div class="head">
+            <h1>Statistics</h1>
+            <button class="btn" type="button" id="statsExport">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>
+              <span>Export to Excel</span>
+            </button>
+          </div>
+          <div class="filters">
+            <div class="chips" role="group" aria-label="Period">
+              <button class="chip" type="button" data-range="today">Today</button>
+              <button class="chip" type="button" data-range="week">This week</button>
+              <button class="chip" type="button" data-range="month">This month</button>
+              <button class="chip" type="button" data-range="custom">Pick dates</button>
+            </div>
+            <div class="frow">
+              <div class="field" id="customDates" hidden>
+                <label>Dates</label>
+                <div class="dates">
+                  <input type="date" id="statsFrom" aria-label="From" />
+                  <span aria-hidden="true">to</span>
+                  <input type="date" id="statsTo" aria-label="To" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="statsGroup">Show by</label>
+                <select id="statsGroup">
+                  <option value="day">Day</option>
+                  <option value="week">Week</option>
+                  <option value="month">Month</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="statsProduct">Item</label>
+                <select id="statsProduct"><option value="all">All items</option></select>
+              </div>
+            </div>
+          </div>
+          <p id="statsMsg" class="msg" role="status" hidden></p>
+          <p class="muted small" id="statsNote">Only approved orders count. Sales are item totals, without delivery.</p>
+          <div id="statsBody">
+            <div class="tiles">
+              <div class="tile"><span>Sales</span><b id="tSales"></b><small id="tSalesUsd"></small></div>
+              <div class="tile"><span>Orders</span><b id="tOrders"></b><small id="tItems"></small></div>
+              <div class="tile"><span>Average order</span><b id="tAvg"></b><small id="tAvgUsd"></small></div>
+              <div class="tile"><span>New loyalty cards</span><b id="tCards"></b><small>&nbsp;</small></div>
+            </div>
+            <div class="box">
+              <div class="boxhead"><h2 id="chartTitle">Sales by day (LBP)</h2><span class="muted small" id="chartRange"></span></div>
+              <div class="chart" id="chart"></div>
+              <div class="ctip" id="ctip" role="status" hidden></div>
+            </div>
+            <div class="cols">
+              <div class="box">
+                <h2>Top products</h2>
+                <div class="scroll">
+                  <table class="stable">
+                    <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Sales (LBP)</th></tr></thead>
+                    <tbody id="topRows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="box">
+                <h2 id="tableTitle">By day</h2>
+                <div class="scroll">
+                  <table class="stable">
+                    <thead><tr><th id="periodHead">Day</th><th class="num">Orders</th><th class="num">Sales (LBP)</th><th class="num">New cards</th></tr></thead>
+                    <tbody id="periodRows"></tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -365,6 +441,7 @@
     </dialog>
 
     <script src="lib/qrcode.js"></script>
+    <script src="lib/xlsx-lite.js"></script>
     <script src="admin.js"></script>
   </body>
 </html>

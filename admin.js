@@ -1,4 +1,4 @@
-// Owner dashboard: login, Orders and Loyalty cards (step 7), QR code (step 8), Products (step 2) and Settings (step 1).
+// Owner dashboard: login, Orders and Loyalty cards (step 7), QR code (step 8), Statistics (step 9), Products (step 2) and Settings (step 1).
 (function () {
   const $ = (id) => document.getElementById(id);
   const FIELDS = ["stamps_goal", "reward_text", "reward_text_ar", "whatsapp", "delivery_fee", "exchange_rate"];
@@ -139,7 +139,7 @@
     if ($("app").hidden) return;
     const h = location.hash.replace(/^#/, "") || "orders";
     const [view, arg] = h.split("/");
-    const NAV = { qr: "qr", product: "products", products: "products", settings: "settings", orders: "orders", cards: "cards", card: "cards" };
+    const NAV = { stats: "stats", qr: "qr", product: "products", products: "products", settings: "settings", orders: "orders", cards: "cards", card: "cards" };
     const name = NAV[view] || "orders";
     document.querySelectorAll(".nav[data-view]").forEach((a) => {
       const on = a.dataset.view === name;
@@ -150,7 +150,10 @@
     document.querySelectorAll(".view").forEach((v) => (v.hidden = true));
     try {
       if (!rate) rate = Number((await api("settings")).settings.exchange_rate) || 0;
-      if (view === "qr") {
+      if (view === "stats") {
+        $("view-stats").hidden = false;
+        await openStats();
+      } else if (view === "qr") {
         $("view-qr").hidden = false;
         await openQr();
       } else if (view === "settings") {
@@ -185,6 +188,218 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
+
+  // ---------- Statistics (step 9) ----------
+  // Only approved orders count (the database decides). Days are Beirut days.
+  const TZ = "Asia/Beirut";
+  const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const mondayOf = (d) => addDays(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+  let statsRange = "month";
+  let statsData = null;
+  let statsReq = 0;
+  let statsProductsLoaded = false;
+
+  function rangeDates() {
+    const t = todayStr();
+    if (statsRange === "today") return { from: t, to: t };
+    if (statsRange === "week") return { from: mondayOf(t), to: t };
+    if (statsRange === "custom") return { from: $("statsFrom").value, to: $("statsTo").value };
+    return { from: t.slice(0, 8) + "01", to: t };
+  }
+
+  function periodLabel(p, group, short) {
+    const d = new Date(p + "T00:00:00Z");
+    const o = { timeZone: "UTC" };
+    if (group === "month") return d.toLocaleDateString("en-GB", { ...o, month: short ? "short" : "long", year: "numeric" });
+    const txt = d.toLocaleDateString("en-GB", { ...o, day: "numeric", month: "short", ...(short ? {} : { year: "numeric" }) });
+    return group === "week" ? (short ? txt : "Week of " + txt) : txt;
+  }
+  const compact = (n) => (n >= 1e6 ? +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(0) + "K" : String(n));
+  const GROUP_WORD = { day: "day", week: "week", month: "month" };
+
+  async function openStats() {
+    if (!statsProductsLoaded) {
+      await loadProducts();
+      const sel = $("statsProduct");
+      data.products.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach((p) =>
+        sel.append(el("option", { value: p.id, text: p.name + (p.active ? "" : " (hidden)") })));
+      statsProductsLoaded = true;
+      const r = rangeDates();
+      $("statsFrom").value = r.from;
+      $("statsTo").value = r.to;
+    }
+    await loadStats();
+  }
+
+  async function loadStats() {
+    document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === statsRange)));
+    $("customDates").hidden = statsRange !== "custom";
+    const r = rangeDates();
+    const group = $("statsGroup").value;
+    const product = $("statsProduct").value;
+    show($("statsMsg"), "");
+    if (!r.from || !r.to) { show($("statsMsg"), "Pick both dates.", true); return; }
+    const mine = ++statsReq;
+    $("statsBody").classList.add("loading");
+    try {
+      const out = await api("stats", null, { from: r.from, to: r.to, group, product });
+      if (mine !== statsReq) return;
+      statsData = out;
+      renderStats();
+    } catch (err) {
+      if (mine === statsReq) show($("statsMsg"), err.message, true);
+    } finally {
+      if (mine === statsReq) $("statsBody").classList.remove("loading");
+    }
+  }
+
+  function renderStats() {
+    const { filters: f, rows, top, totals } = statsData;
+    $("tSales").textContent = lbp(totals.sales);
+    $("tSalesUsd").textContent = usd(totals.sales);
+    $("tOrders").textContent = totals.orders.toLocaleString("en-US");
+    $("tItems").textContent = totals.items.toLocaleString("en-US") + (totals.items === 1 ? " item" : " items");
+    $("tAvg").textContent = lbp(totals.average);
+    $("tAvgUsd").textContent = usd(totals.average);
+    $("tCards").textContent = totals.new_customers.toLocaleString("en-US");
+    const itemName = f.product ? $("statsProduct").selectedOptions[0].textContent : "";
+    $("chartTitle").textContent = (itemName ? itemName + ": sales" : "Sales") + " by " + GROUP_WORD[f.group] + " (LBP)";
+    $("chartRange").textContent = f.from === f.to ? periodLabel(f.from, "day") : periodLabel(f.from, "day") + " to " + periodLabel(f.to, "day");
+    $("tableTitle").textContent = "By " + GROUP_WORD[f.group];
+    $("periodHead").textContent = f.group === "day" ? "Day" : f.group === "week" ? "Week" : "Month";
+    $("topRows").replaceChildren(...(top.length ? top.map((t) =>
+      el("tr", {}, el("td", { text: t.name }), el("td", { class: "num", text: t.quantity.toLocaleString("en-US") }),
+        el("td", { class: "num", text: t.sales.toLocaleString("en-US") })))
+      : [el("tr", {}, el("td", { colspan: "3", class: "muted", text: "No approved orders in these dates." }))]));
+    $("periodRows").replaceChildren(...rows.slice().reverse().map((r) =>
+      el("tr", {}, el("td", { text: periodLabel(r.period, f.group) }), el("td", { class: "num", text: r.orders.toLocaleString("en-US") }),
+        el("td", { class: "num", text: r.sales.toLocaleString("en-US") }), el("td", { class: "num", text: String(r.new_customers) }))));
+    drawChart();
+  }
+
+  // Bar chart: one series, so one colour and no legend; the table above is
+  // its table view. Hover or arrow keys show each bar's value.
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    return e;
+  }
+  // Top of the axis: 4 equal round steps, so the labels stay short.
+  function niceMax(v) {
+    if (v <= 0) return 4;
+    const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= raw) return 4 * m * p;
+    return 40 * p;
+  }
+  let chartSel = -1;
+  function drawChart() {
+    if (!statsData) return;
+    const box = $("chart");
+    const { rows, filters: f } = statsData;
+    const W = Math.max(280, box.clientWidth || 600), H = 240;
+    const L = 48, R = 8, T = 10, B = 26;
+    const pw = W - L - R, ph = H - T - B;
+    const max = niceMax(Math.max(...rows.map((r) => r.sales), 0));
+    const n = rows.length, slot = pw / n, gap = n > 1 ? Math.min(8, Math.max(2, slot * 0.25)) : 0;
+    const bw = Math.max(1, Math.min(48, slot - gap));
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img",
+      "aria-label": $("chartTitle").textContent + ". The table below lists every value." });
+    for (let i = 0; i <= 4; i++) {
+      const y = T + ph - (ph * i) / 4;
+      s.append(svg("line", { x1: L, x2: W - R, y1: y, y2: y, class: i ? "grid" : "base" }));
+      const t = svg("text", { x: L - 8, y: y + 4, class: "ylab", "text-anchor": "end" });
+      t.textContent = compact((max * i) / 4);
+      s.append(t);
+    }
+    const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
+    rows.forEach((r, i) => {
+      const cx = L + slot * i + slot / 2, x = cx - bw / 2;
+      const h = (r.sales / max) * ph, y = T + ph - h;
+      if (h > 0) {
+        const rr = Math.min(4, bw / 2, h);
+        s.append(svg("path", { class: "bar" + (i === chartSel ? " on" : ""), "data-i": i,
+          d: `M${x},${T + ph}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + bw - rr}Q${x + bw},${y} ${x + bw},${y + rr}V${T + ph}Z` }));
+      }
+      if (i % every === 0 || i === n - 1 && n <= 3) {
+        const t = svg("text", { x: cx, y: H - 8, class: "xlab", "text-anchor": "middle" });
+        t.textContent = periodLabel(r.period, f.group, true);
+        s.append(t);
+      }
+      s.append(svg("rect", { class: "hit", "data-i": i, x: L + slot * i, y: T, width: slot, height: ph }));
+    });
+    box.replaceChildren(s);
+    if (!rows.some((r) => r.sales > 0)) box.append(el("p", { class: "empty", text: "No approved orders in these dates." }));
+    if (chartSel >= n) chartSel = -1;
+    showTip(chartSel);
+  }
+  function showTip(i) {
+    const tip = $("ctip");
+    document.querySelectorAll("#chart .bar").forEach((b) => b.classList.toggle("on", Number(b.dataset.i) === i));
+    if (i < 0 || !statsData || !statsData.rows[i]) { tip.hidden = true; return; }
+    const r = statsData.rows[i], g = statsData.filters.group;
+    tip.replaceChildren(el("b", { text: lbp(r.sales) }), el("span", { text: (usd(r.sales) ? usd(r.sales) + " · " : "") +
+      r.orders + (r.orders === 1 ? " order" : " orders") }), el("span", { class: "muted", text: periodLabel(r.period, g) }));
+    tip.hidden = false;
+    const box = $("chart"), n = statsData.rows.length;
+    const W = box.clientWidth, slot = (W - 56) / n;
+    const x = 48 + slot * i + slot / 2;
+    tip.style.left = Math.max(8, Math.min(W - tip.offsetWidth - 8, x - tip.offsetWidth / 2)) + box.offsetLeft + "px";
+    tip.style.top = box.offsetTop + 2 + "px";
+  }
+  $("chart").tabIndex = 0;
+  $("chart").addEventListener("pointermove", (e) => {
+    const h = e.target.closest && e.target.closest("[data-i]");
+    if (h) { chartSel = Number(h.dataset.i); showTip(chartSel); }
+  });
+  $("chart").addEventListener("pointerleave", () => { chartSel = -1; showTip(-1); });
+  $("chart").addEventListener("keydown", (e) => {
+    if (!statsData || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const n = statsData.rows.length;
+    chartSel = chartSel < 0 ? n - 1 : Math.max(0, Math.min(n - 1, chartSel + (e.key === "ArrowRight" ? 1 : -1)));
+    showTip(chartSel);
+  });
+  $("chart").addEventListener("blur", () => { chartSel = -1; showTip(-1); });
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawChart, 150); });
+
+  document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => {
+    statsRange = b.dataset.range;
+    if (statsRange === "custom" && !$("statsFrom").value) { const r = rangeDates(); $("statsFrom").value = r.from; $("statsTo").value = r.to; }
+    loadStats();
+  }));
+  ["statsGroup", "statsProduct", "statsFrom", "statsTo"].forEach((id) => $(id).addEventListener("change", loadStats));
+
+  // Export exactly what the filters show.
+  $("statsExport").addEventListener("click", () => {
+    if (!statsData) return;
+    const { filters: f, rows, top, totals } = statsData;
+    const $usd = (v) => (rate > 0 ? Math.round((v / rate) * 100) / 100 : "");
+    const item = f.product ? $("statsProduct").selectedOptions[0].textContent : "All items";
+    const pword = f.group === "day" ? "Day" : f.group === "week" ? "Week starting" : "Month";
+    const bytes = XlsxLite.build([
+      { name: "Summary", widths: [22, 22], rows: [
+        ["Statistics", document.querySelector(".bizname").textContent],
+        ["From", f.from], ["To", f.to], ["Show by", GROUP_WORD[f.group]], ["Item", item],
+        ["Counts", "Approved orders only, items without delivery"],
+        ["Sales (LBP)", totals.sales], ["Sales ($)", $usd(totals.sales)], ["Orders", totals.orders], ["Items sold", totals.items],
+        ["Average order (LBP)", totals.average], ["New loyalty cards", totals.new_customers], ["Rate (LBP per $)", rate || ""]
+      ] },
+      { name: "Sales", widths: [16, 10, 12, 16, 12, 12], rows: [[pword, "Orders", "Items", "Sales (LBP)", "Sales ($)", "New cards"]]
+        .concat(rows.map((r) => [r.period, r.orders, r.items, r.sales, $usd(r.sales), r.new_customers])) },
+      { name: "Top products", widths: [28, 10, 16, 12], rows: [["Item", "Sold", "Sales (LBP)", "Sales ($)"]]
+        .concat(top.map((t) => [t.name, t.quantity, t.sales, $usd(t.sales)])) }
+    ]);
+    const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const name = (document.querySelector(".bizname").textContent || "business").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const a = el("a", { href: URL.createObjectURL(blob), download: `${name}-stats-${f.from}-to-${f.to}.xlsx` });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
 
   // ---------- QR code (step 8) ----------
   // One QR per business. It opens /start on the card site, which shows the

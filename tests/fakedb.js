@@ -34,8 +34,8 @@ export function createFakeDb() {
       { id: 3, customer_id: 2, name: "Sami", phone: "71333444", status: "rejected", subtotal: 1, delivery_fee: 0, total: 1, exchange_rate: 90000, stamp_given: false, created_at: "2026-12-10T09:00:00Z", decided_at: "2026-12-10T09:10:00Z" }
     ],
     order_items: [
-      { id: 1, order_id: 1, product_name: "Waffle", product_name_ar: "وافل", flavor_name: null, flavor_name_ar: null, toppings: [], quantity: 1, unit_price: 315000, line_total: 315000 },
-      { id: 2, order_id: 2, product_name: "Crepe", product_name_ar: "كريب", flavor_name: "Nutella", flavor_name_ar: "نوتيلا", toppings: [{ id: 1, name: "Banana", name_ar: "موز", price: 45000 }], quantity: 1, unit_price: 405000, line_total: 405000 }
+      { id: 1, order_id: 1, product_id: 2, product_name: "Waffle", product_name_ar: "وافل", flavor_name: null, flavor_name_ar: null, toppings: [], quantity: 1, unit_price: 315000, line_total: 315000 },
+      { id: 2, order_id: 2, product_id: 1, product_name: "Crepe", product_name_ar: "كريب", flavor_name: "Nutella", flavor_name_ar: "نوتيلا", toppings: [{ id: 1, name: "Banana", name_ar: "موز", price: 45000 }], quantity: 1, unit_price: 405000, line_total: 405000 }
     ],
     stamp_events: [],
     nextId: 100,
@@ -120,6 +120,44 @@ export function createFakeDb() {
     return ok(prod.id);
   }
 
+  // Same as the database's stats functions (Beirut = UTC+2 here; weeks start Monday).
+  const beirutDay = (ts) => new Date(new Date(ts).getTime() + 2 * 3600000).toISOString().slice(0, 10);
+  function trunc(day, group) {
+    const d = new Date(day + "T00:00:00Z");
+    if (group === "month") d.setUTCDate(1);
+    if (group === "week") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  function statsRpc(path, b) {
+    const inRange = (ts) => beirutDay(ts) >= b.p_from && beirutDay(ts) <= b.p_to;
+    const group = ["week", "month"].includes(b.p_group) ? b.p_group : "day";
+    const approved = db.orders.filter((o) => o.status === "approved" && inRange(o.created_at));
+    const lines = approved.flatMap((o) => db.order_items.filter((i) => i.order_id === o.id).map((i) => ({ ...i, o })));
+    const byKey = (rows, key, init, add) => {
+      const m = new Map();
+      for (const r of rows) { const k = key(r); if (!m.has(k)) m.set(k, init(r)); add(m.get(k), r); }
+      return [...m.values()];
+    };
+    if (path === "rpc/stats_sales") {
+      const ls = lines.filter((l) => b.p_product_id == null || l.product_id === b.p_product_id);
+      return byKey(ls, (l) => trunc(beirutDay(l.o.created_at), group),
+        (l) => ({ period: trunc(beirutDay(l.o.created_at), group), ids: new Set(), items: 0, sales: 0 }),
+        (a, l) => { a.ids.add(l.order_id); a.items += l.quantity; a.sales += l.line_total; })
+        .map((a) => ({ period: a.period, orders: a.ids.size, items: a.items, sales: String(a.sales) }))
+        .sort((x, y) => (x.period < y.period ? -1 : 1));
+    }
+    if (path === "rpc/stats_top_products") {
+      return byKey(lines, (l) => l.product_id, (l) => ({ product_id: l.product_id, product_name: l.product_name, quantity: 0, sales: 0 }),
+        (a, l) => { a.quantity += l.quantity; a.sales += l.line_total; })
+        .sort((x, y) => y.quantity - x.quantity || y.sales - x.sales).slice(0, b.p_limit);
+    }
+    if (path === "rpc/stats_new_customers") {
+      return byKey(db.customers.filter((c) => inRange(c.created_at)), (c) => trunc(beirutDay(c.created_at), group),
+        (c) => ({ period: trunc(beirutDay(c.created_at), group), new_customers: 0 }), (a) => { a.new_customers++; });
+    }
+    return [];
+  }
+
   // Tiny PostgREST query reader: eq / is.null filters, order, limit, embeds.
   function query(rows, params) {
     let out = rows.slice();
@@ -177,6 +215,7 @@ export function createFakeDb() {
       c.stamps = 0;
       return new Response("", { status: 200 });
     }
+    if (path.startsWith("rpc/stats_")) return ok(statsRpc(path, body));
     if (path === "settings_private") return ok([{ owner_pin_hash: db.hashes.owner }]);
     if (path === "settings") {
       if (init.method === "PATCH") Object.assign(db.settings, body);

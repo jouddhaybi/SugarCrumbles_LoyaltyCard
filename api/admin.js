@@ -20,6 +20,7 @@ import { WRONG_PIN_DELAY_MS, sleep, action, body, query, cleanPin } from "./_lib
 import * as products from "./_lib/products.js";
 import * as orders from "./_lib/orders.js";
 import * as cards from "./_lib/cards.js";
+import * as statsLib from "./_lib/stats.js";
 import {
   COOKIE,
   getCookie,
@@ -60,7 +61,9 @@ const GET_ACTIONS = {
   orders: (req) => orders.list({ status: query(req, "status"), page: query(req, "page") }),
   pending: () => orders.pendingCount(),
   cards: (req) => cards.list({ q: query(req, "q"), page: query(req, "page") }),
-  card: (req) => cards.detail({ id: query(req, "id") })
+  card: (req) => cards.detail({ id: query(req, "id") }),
+  stats: (req) =>
+    statsLib.stats({ from: query(req, "from"), to: query(req, "to"), group: query(req, "group"), product: query(req, "product") })
 };
 
 async function ownerPinHash() {
