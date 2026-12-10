@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Owner dashboard</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍩</text></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="admin.css" />
+    <meta name="theme-color" content="#2a1209" />
+  </head>
+  <body>
+    <!-- Login -->
+    <section id="login" class="login" hidden>
+      <form id="loginForm" class="loginbox">
+        <div class="logo" id="loginLogo" aria-hidden="true">🍩</div>
+        <h1>Owner dashboard</h1>
+        <div class="field">
+          <label for="pin">Owner PIN</label>
+          <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required />
+        </div>
+        <button class="btn dark wide" type="submit">Open dashboard</button>
+        <p id="loginMsg" class="msg error" role="alert" hidden></p>
+        <p class="muted small center">The owner PIN is separate from the staff PIN.</p>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <div id="app" class="app" hidden>
+      <nav class="side" aria-label="Dashboard">
+        <div class="brand">
+          <div class="logo small" aria-hidden="true">🍩</div>
+          <span class="bizname"></span>
+        </div>
+        <a class="nav" href="#orders" data-view="orders">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>
+          <span>Orders</span><b class="badge" id="pendingBadge" hidden></b>
+        </a>
+        <a class="nav" href="#cards" data-view="cards">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2 20c1-4 4-6 7-6s6 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .8 3.5 3 4 6" /></svg>
+          <span>Loyalty cards</span>
+        </a>
+        <a class="nav" href="#products" data-view="products">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>
+          <span>Products</span>
+        </a>
+        <a class="nav" href="#stats" data-view="stats">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+          <span>Statistics</span>
+        </a>
+        <a class="nav" href="#qr" data-view="qr">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4" /></svg>
+          <span>QR code</span>
+        </a>
+        <a class="nav" href="#settings" data-view="settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>
+          <span>Settings</span>
+        </a>
+        <button id="logout" class="nav out" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></svg>
+          <span>Log out</span>
+        </button>
+      </nav>
+
+      <main class="main">
+        <!-- Orders -->
+        <section id="view-orders" class="view" hidden>
+          <div class="head">
+            <h1>Orders</h1>
+            <button class="btn ghost" type="button" id="ordersRefresh">Refresh</button>
+          </div>
+          <div class="chips" role="group" aria-label="Order status">
+            <button class="chip" type="button" data-status="pending">Pending <span id="pendingCount"></span></button>
+            <button class="chip" type="button" data-status="approved">Approved</button>
+            <button class="chip" type="button" data-status="rejected">Rejected</button>
+          </div>
+          <p id="ordersMsg" class="msg" role="status" hidden></p>
+          <div class="olist" id="orderList"></div>
+          <button class="btn ghost small" type="button" id="ordersMore" hidden>Show more</button>
+          <p class="muted small">Approve gives 1 stamp when the customer had a card when they ordered (not past the goal). Reject gives no stamp and keeps the order. Only rejected orders can be deleted. The list refreshes every 30 seconds.</p>
+        </section>
+
+        <!-- Loyalty cards -->
+        <section id="view-cards" class="view" hidden>
+          <div class="head"><h1>Loyalty cards</h1></div>
+          <input id="cardSearch" class="search" type="search" placeholder="Search by phone or name" aria-label="Search cards by phone or name" />
+          <p id="cardsMsg" class="msg" role="status" hidden></p>
+          <div class="tablebox">
+            <table class="ptable ctable">
+              <thead><tr><th>Name</th><th>Phone</th><th>Stamps</th><th>Card made</th></tr></thead>
+              <tbody id="cardRows"></tbody>
+            </table>
+          </div>
+          <button class="btn ghost small" type="button" id="cardsMore" hidden>Show more</button>
+        </section>
+
+        <!-- One card -->
+        <section id="view-card" class="view" hidden>
+          <div class="head">
+            <h1 id="cardName">Card</h1>
+            <a class="btn ghost" href="#cards">Back to cards</a>
+          </div>
+          <p id="cardMsg" class="msg" role="status" hidden></p>
+          <div class="cols">
+            <div class="box">
+              <div class="cardtop">
+                <div>
+                  <div class="muted small">Phone</div>
+                  <div class="big" id="cardPhone" dir="ltr"></div>
+                  <div class="muted small" id="cardMade"></div>
+                </div>
+                <div class="stampcount"><b id="cardStamps"></b><span id="cardGoal"></span></div>
+              </div>
+              <div class="dots" id="cardDots" aria-hidden="true"></div>
+              <div class="row start">
+                <button class="btn ghost" type="button" id="cardMinus">− Remove stamp</button>
+                <button class="btn dark" type="button" id="cardPlus">+ Add stamp</button>
+              </div>
+              <button class="btn danger small" type="button" id="cardReset">Reset card to 0</button>
+              <p class="muted small">Reset when the customer gets their reward. Changes here are saved as "owner".</p>
+            </div>
+            <div class="box">
+              <h2>Recent stamp changes</h2>
+              <ul class="history" id="cardHistory"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Statistics (step 9) -->
+        <section id="view-stats" class="view" hidden>
+          <div class="head">
+            <h1>Statistics</h1>
+            <button class="btn" type="button" id="statsExport">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>
+              <span>Export to Excel</span>
+            </button>
+          </div>
+          <div class="filters">
+            <div class="chips" role="group" aria-label="Period">
+              <button class="chip" type="button" data-range="today">Today</button>
+              <button class="chip" type="button" data-range="week">This week</button>
+              <button class="chip" type="button" data-range="month">This month</button>
+              <button class="chip" type="button" data-range="custom">Pick dates</button>
+            </div>
+            <div class="frow">
+              <div class="field" id="customDates" hidden>
+                <label>Dates</label>
+                <div class="dates">
+                  <input type="date" id="statsFrom" aria-label="From" />
+                  <span aria-hidden="true">to</span>
+                  <input type="date" id="statsTo" aria-label="To" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="statsGroup">Show by</label>
+                <select id="statsGroup">
+                  <option value="day">Day</option>
+                  <option value="week">Week</option>
+                  <option value="month">Month</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="statsProduct">Item</label>
+                <select id="statsProduct"><option value="all">All items</option></select>
+              </div>
+            </div>
+          </div>
+          <p id="statsMsg" class="msg" role="status" hidden></p>
+          <p class="muted small" id="statsNote">Only approved orders count. Sales are item totals, without delivery.</p>
+          <div id="statsBody">
+            <div class="tiles">
+              <div class="tile"><span>Sales</span><b id="tSales"></b><small id="tSalesUsd"></small></div>
+              <div class="tile"><span>Orders</span><b id="tOrders"></b><small id="tItems"></small></div>
+              <div class="tile"><span>Average order</span><b id="tAvg"></b><small id="tAvgUsd"></small></div>
+              <div class="tile"><span>New loyalty cards</span><b id="tCards"></b><small>&nbsp;</small></div>
+            </div>
+            <div class="box">
+              <div class="boxhead"><h2 id="chartTitle">Sales by day (LBP)</h2><span class="muted small" id="chartRange"></span></div>
+              <div class="chart" id="chart"></div>
+              <div class="ctip" id="ctip" role="status" hidden></div>
+            </div>
+            <div class="cols">
+              <div class="box">
+                <h2>Top products</h2>
+                <div class="scroll">
+                  <table class="stable">
+                    <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Sales (LBP)</th></tr></thead>
+                    <tbody id="topRows"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="box">
+                <h2 id="tableTitle">By day</h2>
+                <div class="scroll">
+                  <table class="stable">
+                    <thead><tr><th id="periodHead">Day</th><th class="num">Orders</th><th class="num">Sales (LBP)</th><th class="num">New cards</th></tr></thead>
+                    <tbody id="periodRows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- QR code (step 8) -->
+        <section id="view-qr" class="view" hidden>
+          <div class="head">
+            <h1>QR code</h1>
+            <button class="btn ghost" type="button" id="qrPrint">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3v-7h18v7h-3M6 14h12v7H6z" /></svg>
+              <span>Print</span>
+            </button>
+            <button class="btn" type="button" id="qrDownload">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" /></svg>
+              <span>Download</span>
+            </button>
+          </div>
+          <p id="qrMsg" class="msg" role="status" hidden></p>
+          <div class="cols">
+            <div class="box qrsheet" id="qrSheet">
+              <div class="qrname bizname"></div>
+              <div class="qrimg" id="qrImg" role="img" aria-label="QR code"></div>
+              <div class="qrhint">Scan for our menu and loyalty card</div>
+              <div class="qrhint ar" dir="rtl" lang="ar">امسح الرمز للقائمة وبطاقة الولاء</div>
+            </div>
+            <div class="box">
+              <h2>What it opens</h2>
+              <p class="muted" id="qrWhat"></p>
+              <div class="field">
+                <label for="qrLink">Address in the QR</label>
+                <input id="qrLink" readonly dir="ltr" />
+              </div>
+              <a class="btn ghost small" id="qrOpen" target="_blank" rel="noopener">Open it</a>
+              <p class="muted small">This is the same QR for every customer. You don't need a new one when you turn the menu or the card on or off.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Products list -->
+        <section id="view-products" class="view" hidden>
+          <div class="head">
+            <h1>Products</h1>
+            <button class="btn ghost" type="button" id="openCategories">Categories</button>
+            <a class="btn" href="#product/new">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              <span>Add product</span>
+            </a>
+          </div>
+          <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+          <p id="listMsg" class="msg" role="status" hidden></p>
+          <div class="tablebox">
+            <table class="ptable">
+              <thead>
+                <tr><th>Product</th><th>Category</th><th>Price</th><th>Flavors / toppings</th><th>Active</th><th><span class="sr">Actions</span></th></tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="muted small">Turning a product off hides it from the menu but keeps it here. Delete removes it for good. Past orders keep their own copy.</p>
+        </section>
+
+        <!-- Add / edit product -->
+        <form id="view-product" class="view" novalidate hidden>
+          <div class="head">
+            <h1 id="productTitle">Edit product</h1>
+            <a class="btn ghost" href="#products">Cancel</a>
+            <button class="btn" type="submit" id="productSave">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+              <span>Save</span>
+            </button>
+          </div>
+          <p id="productMsg" class="msg error" role="alert" hidden></p>
+          <div class="cols">
+            <div class="stack">
+              <div class="box">
+                <div class="two">
+                  <div class="field"><label for="p_name">Name (English)</label><input id="p_name" dir="ltr" maxlength="80" required /></div>
+                  <div class="field"><label for="p_name_ar">Name (Arabic)</label><input id="p_name_ar" dir="rtl" lang="ar" maxlength="80" /></div>
+                </div>
+                <div class="two">
+                  <div class="field"><label for="p_description">Description (English)</label><textarea id="p_description" dir="ltr" maxlength="500" rows="3"></textarea></div>
+                  <div class="field"><label for="p_description_ar">Description (Arabic)</label><textarea id="p_description_ar" dir="rtl" lang="ar" maxlength="500" rows="3"></textarea></div>
+                </div>
+                <div class="two">
+                  <div class="field"><label for="p_category">Category</label><select id="p_category" required></select></div>
+                  <div class="field">
+                    <label for="p_price">Item price (LBP)</label>
+                    <input id="p_price" inputmode="numeric" dir="ltr" />
+                    <span class="hint" id="p_price_usd"></span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="p_image">Photo link (Google Drive)</label>
+                  <div class="photo">
+                    <img id="p_preview" alt="" hidden />
+                    <input id="p_image" dir="ltr" placeholder="https://drive.google.com/file/d/..." />
+                  </div>
+                  <span class="hint">In Drive: Share, set to "Anyone with the link", then Copy link.</span>
+                </div>
+                <label class="check"><input type="checkbox" id="p_active" /> Active: shown on the menu</label>
+              </div>
+              <p class="note">Final price = item price + flavor price + toppings. Put 0 when the price comes only from the flavor. The menu shows "From" the cheapest flavor.</p>
+            </div>
+            <div class="stack">
+              <div class="box">
+                <div class="boxhead"><h2>Flavors</h2><span class="muted small">If added, the customer must pick one</span></div>
+                <div class="extras" id="flavors"></div>
+                <button class="btn ghost small" type="button" data-add="flavors">+ Add flavor</button>
+              </div>
+              <div class="box">
+                <div class="boxhead"><h2>Toppings</h2><span class="muted small">Optional for the customer</span></div>
+                <div class="extras" id="toppings"></div>
+                <button class="btn ghost small" type="button" data-add="toppings">+ Add topping</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <form id="settingsForm" class="view" novalidate hidden>
+          <div class="head">
+            <h1>Settings</h1>
+            <button class="btn" type="submit" id="save">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+              <span>Save</span>
+            </button>
+          </div>
+          <p id="saveMsg" class="msg" role="status" hidden></p>
+
+          <div class="cols">
+            <div class="box">
+              <h2>Loyalty card</h2>
+              <div class="field">
+                <label for="stamps_goal">Stamps to fill a card</label>
+                <input id="stamps_goal" name="stamps_goal" inputmode="numeric" dir="ltr" />
+              </div>
+              <div class="field">
+                <label for="reward_text">Reward (English)</label>
+                <input id="reward_text" name="reward_text" dir="ltr" maxlength="200" placeholder="A free crepe" />
+              </div>
+              <div class="field">
+                <label for="reward_text_ar">Reward (Arabic)</label>
+                <input id="reward_text_ar" name="reward_text_ar" dir="rtl" lang="ar" maxlength="200" placeholder="كريب مجاني" />
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="box">
+                <h2>Ordering</h2>
+                <div class="field">
+                  <label for="whatsapp">WhatsApp number</label>
+                  <input id="whatsapp" name="whatsapp" type="tel" dir="ltr" placeholder="961 70 000 000" />
+                </div>
+                <div class="two">
+                  <div class="field">
+                    <label for="delivery_fee">Delivery fee (LBP)</label>
+                    <input id="delivery_fee" name="delivery_fee" inputmode="numeric" dir="ltr" />
+                  </div>
+                  <div class="field">
+                    <label for="exchange_rate">Rate (LBP per $)</label>
+                    <input id="exchange_rate" name="exchange_rate" inputmode="numeric" dir="ltr" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="box">
+                <h2>PINs</h2>
+                <div class="pins">
+                  <button class="btn ghost" type="button" data-pin="owner">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    <span>Change owner PIN</span>
+                  </button>
+                  <button class="btn ghost" type="button" data-pin="staff">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                    <span>Change staff PIN</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </main>
+    </div>
+
+    <!-- Change PIN -->
+    <dialog id="pinDialog">
+      <form id="pinForm" method="dialog">
+        <h2 id="pinTitle">Change PIN</h2>
+        <div class="field">
+          <label for="current_pin">Your current owner PIN</label>
+          <input id="current_pin" type="password" inputmode="numeric" autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="new_pin">New PIN (4 to 12 digits)</label>
+          <input id="new_pin" type="password" inputmode="numeric" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="new_pin2">New PIN again</label>
+          <input id="new_pin2" type="password" inputmode="numeric" autocomplete="new-password" />
+        </div>
+        <p id="pinMsg" class="msg error" role="alert" hidden></p>
+        <div class="row">
+          <button class="btn ghost" type="button" id="pinCancel">Cancel</button>
+          <button class="btn" type="submit" id="pinSave">Change PIN</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Categories -->
+    <dialog id="catDialog" aria-labelledby="catTitle">
+      <div class="catwrap">
+        <h2 id="catTitle">Categories</h2>
+        <p id="catMsg" class="msg error" role="alert" hidden></p>
+        <ul class="catlist" id="catList"></ul>
+        <form id="catForm" class="catform">
+          <input id="c_name" placeholder="New category (English)" aria-label="New category name in English" maxlength="60" />
+          <input id="c_name_ar" placeholder="بالعربية" aria-label="New category name in Arabic" dir="rtl" lang="ar" maxlength="60" />
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <div class="row"><button class="btn ghost" type="button" id="catClose">Done</button></div>
+      </div>
+    </dialog>
+
+    <!-- Confirm -->
+    <dialog id="confirmDialog">
+      <form method="dialog" class="confirm">
+        <h2 id="confirmTitle">Are you sure?</h2>
+        <p id="confirmText" class="muted"></p>
+        <div class="row">
+          <button class="btn ghost" value="no">Cancel</button>
+          <button class="btn danger" value="yes" id="confirmYes">Delete</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="lib/qrcode.js"></script>
+    <script src="lib/xlsx-lite.js"></script>
+    <script src="admin.js"></script>
+  </body>
+</html>
