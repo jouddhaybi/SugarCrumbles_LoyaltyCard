@@ -270,3 +270,23 @@ textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1
   .ctable td:nth-child(4) { display: none; }
   .search { max-width: none; }
 }
+
+/* QR code (step 8) */
+.qrsheet { align-items: center; text-align: center; padding: 28px 18px; }
+.qrname { font-family: "Lilita One", Fredoka, sans-serif; font-size: 28px; }
+.qrimg { width: 100%; max-width: 300px; }
+.qrimg svg { display: block; width: 100%; height: auto; stroke: none; }
+.qrhint { font-weight: 600; font-size: 17px; }
+.qrhint.ar { font-family: Cairo, Fredoka, sans-serif; }
+#qrLink { font-size: 14px; }
+
+@media print {
+  body { background: #fff; }
+  .side, .head, #qrMsg, #view-qr .box:not(.qrsheet) { display: none !important; }
+  .main { padding: 0 !important; margin: 0 !important; }
+  #view-qr .cols { display: block; }
+  .qrsheet { border: none; min-height: 90vh; justify-content: center; gap: 24px; }
+  .qrname { font-size: 44px; }
+  .qrimg { max-width: 420px; }
+  .qrhint { font-size: 24px; }
+}

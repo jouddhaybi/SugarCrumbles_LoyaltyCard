@@ -25,6 +25,7 @@
       wait: "One moment…",
       tag: "Enjoy life, it’s delicious",
       follow: "Follow us",
+      menu: "See the menu",
       tipIos: "Keep this card on your phone: tap Share, then Add to Home Screen.",
       tipAndroid: "Keep this card on your phone: tap the menu (three dots), then Add to Home screen.",
       label: function (s, g) { return s + " of " + g + " stamps"; }
@@ -52,6 +53,7 @@
       wait: "لحظة…",
       tag: "استمتع بالحياة، فهي لذيذة",
       follow: "تابعنا",
+      menu: "شاهد القائمة",
       tipIos: "احتفظ بالبطاقة على هاتفك: اضغط مشاركة، ثم إضافة إلى الشاشة الرئيسية.",
       tipAndroid: "احتفظ بالبطاقة على هاتفك: اضغط القائمة (النقاط الثلاث)، ثم إضافة إلى الشاشة الرئيسية.",
       label: function (s, g) { return s + " من " + g + " أختام"; }
@@ -111,6 +113,10 @@
     $("qr").setAttribute("aria-label", t.qrlabel);
     $("tag").textContent = t.tag;
     $("follow").textContent = t.follow;
+    $("menutext").textContent = t.menu;
+    var menu = CardData.menuLink(st);
+    $("menulink").hidden = !menu;
+    if (menu) $("menulink").href = menu;
     setBusy(busy);
 
     var off = st && st.loyalty_on === false;

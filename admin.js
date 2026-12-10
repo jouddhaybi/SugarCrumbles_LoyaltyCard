@@ -1,4 +1,4 @@
-// Owner dashboard: login, Orders and Loyalty cards (step 7), Products (step 2) and Settings (step 1).
+// Owner dashboard: login, Orders and Loyalty cards (step 7), QR code (step 8), Products (step 2) and Settings (step 1).
 (function () {
   const $ = (id) => document.getElementById(id);
   const FIELDS = ["stamps_goal", "reward_text", "reward_text_ar", "whatsapp", "delivery_fee", "exchange_rate"];
@@ -139,7 +139,7 @@
     if ($("app").hidden) return;
     const h = location.hash.replace(/^#/, "") || "orders";
     const [view, arg] = h.split("/");
-    const NAV = { product: "products", products: "products", settings: "settings", orders: "orders", cards: "cards", card: "cards" };
+    const NAV = { qr: "qr", product: "products", products: "products", settings: "settings", orders: "orders", cards: "cards", card: "cards" };
     const name = NAV[view] || "orders";
     document.querySelectorAll(".nav[data-view]").forEach((a) => {
       const on = a.dataset.view === name;
@@ -150,7 +150,10 @@
     document.querySelectorAll(".view").forEach((v) => (v.hidden = true));
     try {
       if (!rate) rate = Number((await api("settings")).settings.exchange_rate) || 0;
-      if (view === "settings") {
+      if (view === "qr") {
+        $("view-qr").hidden = false;
+        await openQr();
+      } else if (view === "settings") {
         $("settingsForm").hidden = false;
         await loadSettings();
       } else if (view === "product") {
@@ -182,6 +185,69 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
+
+  // ---------- QR code (step 8) ----------
+  // One QR per business. It opens /start on the card site, which shows the
+  // menu and card buttons, or goes straight to the only part that is on.
+  let qrUrl = "";
+  let qrName = "qr";
+
+  function httpsUrl(u) {
+    const s = String(u || "").trim();
+    return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s.replace(/\/+$/, "") : "";
+  }
+
+  async function openQr() {
+    const me = await api("me");
+    const base = httpsUrl(me.card_url) || location.origin;
+    qrUrl = base + "/start";
+    qrName = String(me.business_name || "business").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "business";
+    const menu = me.menu_on !== false && !!httpsUrl(me.menu_url);
+    const card = me.loyalty_on !== false;
+    $("qrWhat").textContent =
+      menu && card ? "The menu and the loyalty card are both on, so customers see two buttons: See the menu and My loyalty card."
+      : menu ? "Only the menu is on, so the QR opens the menu directly."
+      : card ? "Only the loyalty card is on, so the QR opens the loyalty card directly."
+      : "The menu and the loyalty card are both off, so customers see a 'not available' message.";
+    $("qrLink").value = qrUrl;
+    $("qrOpen").href = qrUrl;
+    const qr = qrcode(0, "M");
+    qr.addData(qrUrl);
+    qr.make();
+    $("qrImg").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true });
+    $("qrImg").dataset.url = qrUrl;
+  }
+
+  // A big PNG (black on white) that prints sharp on stickers and posters.
+  function qrPng() {
+    const qr = qrcode(0, "M");
+    qr.addData(qrUrl);
+    qr.make();
+    const n = qr.getModuleCount(), cell = 32, margin = 4;
+    const size = (n + margin * 2) * cell;
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = "#000";
+    for (let r = 0; r < n; r++)
+      for (let k = 0; k < n; k++)
+        if (qr.isDark(r, k)) g.fillRect((k + margin) * cell, (r + margin) * cell, cell, cell);
+    return c;
+  }
+
+  $("qrDownload").addEventListener("click", () => {
+    if (!qrUrl) return;
+    qrPng().toBlob((blob) => {
+      const a = el("a", { href: URL.createObjectURL(blob), download: qrName + "-qr.png" });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, "image/png");
+  });
+  $("qrPrint").addEventListener("click", () => window.print());
 
   // ---------- orders (step 7) ----------
   let ordersStatus = "pending";

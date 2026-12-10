@@ -83,3 +83,41 @@ test("settings asks only for public card fields", async () => {
   assert.match(calls[0].url, /settings\?select=.*stamps_goal.*reward_text.*loyalty_on/);
   assert.ok(!/pin/i.test(calls[0].url));
 });
+
+// ---------- QR landing page and links (step 8) ----------
+const both = { menu_on: true, loyalty_on: true, menu_url: "https://menu.example.com/" };
+
+test("landing: menu and card both on shows two buttons", () => {
+  assert.deepEqual(CardData.landing(both), { show: true, menu: "https://menu.example.com", card: "/" });
+});
+
+test("landing: only one part on goes straight to it", () => {
+  assert.deepEqual(CardData.landing({ ...both, loyalty_on: false }), { go: "https://menu.example.com" });
+  assert.deepEqual(CardData.landing({ ...both, menu_on: false }), { go: "/" });
+  // menu on but no address yet: treated like the menu is off
+  assert.deepEqual(CardData.landing({ ...both, menu_url: null }), { go: "/" });
+});
+
+test("landing: both off says it isn't available", () => {
+  assert.deepEqual(CardData.landing({ menu_on: false, loyalty_on: false, menu_url: "https://m.example" }), { off: true });
+});
+
+test("only full https addresses are used", () => {
+  assert.equal(CardData.safeUrl(" https://a.example/x/ "), "https://a.example/x");
+  assert.equal(CardData.safeUrl("http://a.example"), "");
+  assert.equal(CardData.safeUrl("javascript:alert(1)"), "");
+  assert.equal(CardData.safeUrl('https://a.example/"><script>'), "");
+  assert.equal(CardData.safeUrl(null), "");
+});
+
+test("menu link on the card page: only when the menu is on", () => {
+  assert.equal(CardData.menuLink(both), "https://menu.example.com");
+  assert.equal(CardData.menuLink({ ...both, menu_on: false }), "");
+  assert.equal(CardData.menuLink(null), "");
+});
+
+test("settings asks for the addresses and which parts are on", async () => {
+  const calls = fakeFetch(() => ({ status: 200, body: [both] }));
+  await CardData.settings();
+  for (const c of ["menu_on", "loyalty_on", "menu_url", "card_url", "logo_url"]) assert.match(calls[0].url, new RegExp(c));
+});

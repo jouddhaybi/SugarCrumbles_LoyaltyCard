@@ -15,7 +15,8 @@ function resetDb() {
   db = {
     settings: { id: 1, business_name: "Sugar Crumbles", business_name_ar: null, logo_url: null,
       stamps_goal: 9, reward_text: null, reward_text_ar: null, whatsapp: "96170028357",
-      delivery_fee: 50000, exchange_rate: 90000 },
+      delivery_fee: 50000, exchange_rate: 90000, menu_on: true, loyalty_on: true,
+      menu_url: "https://menu.example.com", card_url: "https://card.example.com" },
     pins: { owner: "5678", staff: "1234" },
     hashes: { owner: "hash-5678", staff: "hash-1234" }
   };
@@ -111,6 +112,11 @@ test("logged in: me and settings are returned", async () => {
   const cookie = await login();
   const me = await call("me", { cookie });
   assert.equal(me.body.business_name, "Sugar Crumbles");
+  // the QR page needs the two addresses and which parts are on
+  assert.equal(me.body.card_url, "https://card.example.com");
+  assert.equal(me.body.menu_url, "https://menu.example.com");
+  assert.equal(me.body.menu_on, true);
+  assert.equal(me.body.loyalty_on, true);
   const s = await call("settings", { cookie });
   assert.deepEqual(Object.keys(s.body.settings).sort(),
     ["delivery_fee", "exchange_rate", "reward_text", "reward_text_ar", "stamps_goal", "whatsapp"]);
@@ -138,7 +144,8 @@ test("bad settings are refused with a clear message", () => {
 });
 
 test("other columns can't be changed through settings", () => {
-  const out = cleanSettings({ stamps_goal: 5, business_name: "Hacked", menu_on: false });
+  const out = cleanSettings({ stamps_goal: 5, business_name: "Hacked", menu_on: false,
+    menu_url: "https://evil.example", card_url: "https://evil.example" });
   assert.deepEqual(out, { stamps_goal: 5 });
 });
 

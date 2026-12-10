@@ -479,3 +479,104 @@ button.row[aria-current="true"] {
 #more {
   margin-top: 10px;
 }
+
+/* QR landing page and links between menu and card (step 8) */
+.start {
+  text-align: center;
+}
+h1.welcome {
+  color: var(--ink);
+  font-size: 2.2rem;
+}
+.start .script {
+  color: var(--caramel);
+  font-size: 1.2rem;
+}
+.choices {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+.choices[hidden],
+.otherlink[hidden],
+#retry[hidden] {
+  display: none;
+}
+a.choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 24px;
+  background: var(--choc);
+  color: var(--cream);
+  text-decoration: none;
+  text-align: start;
+  box-shadow: 0 14px 24px -14px rgba(42, 18, 9, 0.7);
+}
+a.choice.gold {
+  background: var(--gold);
+  color: var(--ink);
+}
+a.choice svg {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+a.choice span {
+  display: grid;
+  gap: 2px;
+}
+a.choice b {
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+a.choice small {
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+html[lang="ar"] a.choice b {
+  font-family: "Cairo", sans-serif;
+  font-weight: 700;
+}
+a.choice:focus-visible,
+a.otherlink:focus-visible {
+  outline: 3px solid var(--caramel);
+  outline-offset: 3px;
+}
+.startmsg {
+  margin: 18px 0 12px;
+  font-weight: 500;
+}
+.startmsg:empty {
+  display: none;
+}
+a.otherlink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 13px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--caramel);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.otherlink svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

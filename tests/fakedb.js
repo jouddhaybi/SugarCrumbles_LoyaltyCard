@@ -4,7 +4,8 @@ export function createFakeDb() {
   const db = {
     settings: { id: 1, business_name: "Sugar Crumbles", business_name_ar: null, logo_url: null,
       stamps_goal: 9, reward_text: null, reward_text_ar: null, whatsapp: "96170028357",
-      delivery_fee: 50000, exchange_rate: 90000 },
+      delivery_fee: 50000, exchange_rate: 90000, menu_on: true, loyalty_on: true,
+      menu_url: "https://suggargrumbles.vercel.app", card_url: "https://sugarcrumblesloyaltycard.vercel.app" },
     pins: { owner: "5678", staff: "1234" },
     hashes: { owner: "hash-5678", staff: "hash-1234" },
     categories: [

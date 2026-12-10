@@ -163,7 +163,11 @@ export default async function handler(req, res) {
         ok: true,
         business_name: s.business_name,
         business_name_ar: s.business_name_ar,
-        logo_url: s.logo_url
+        logo_url: s.logo_url,
+        menu_url: s.menu_url,
+        card_url: s.card_url,
+        menu_on: s.menu_on,
+        loyalty_on: s.loyalty_on
       });
     }
 

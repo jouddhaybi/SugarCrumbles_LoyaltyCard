@@ -37,7 +37,7 @@ var CardData = (function () {
   // Goal, reward and whether the card is switched on.
   function settings() {
     return call(
-      "settings?select=business_name,business_name_ar,stamps_goal,reward_text,reward_text_ar,loyalty_on&id=eq.1"
+      "settings?select=business_name,business_name_ar,logo_url,stamps_goal,reward_text,reward_text_ar,loyalty_on,menu_on,menu_url,card_url&id=eq.1"
     ).then(function (rows) {
       return (rows && rows[0]) || {};
     });
@@ -84,10 +84,34 @@ var CardData = (function () {
     return left + " more " + (left === 1 ? "stamp" : "stamps") + " for " + (reward || "a free treat");
   }
 
+  // A web address from settings, only if it is a full https:// address.
+  function safeUrl(u) {
+    var s = String(u || "").trim();
+    return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s.replace(/\/+$/, "") : "";
+  }
+
+  // Where the menu is, or "" when the menu is off or has no address.
+  function menuLink(st) {
+    return st && st.menu_on !== false ? safeUrl(st.menu_url) : "";
+  }
+
+  // What the QR landing page does:
+  //   both parts on  -> show two buttons
+  //   only one on    -> go straight to it
+  //   none on        -> say it isn't available
+  function landing(st) {
+    var menu = menuLink(st), card = !!st && st.loyalty_on !== false;
+    if (menu && card) return { show: true, menu: menu, card: "/" };
+    if (menu) return { go: menu };
+    if (card) return { go: "/" };
+    return { off: true };
+  }
+
   return {
     settings: settings, getCard: getCard, createCard: createCard,
     cleanPhone: cleanPhone, validPhone: validPhone, goalOf: goalOf,
-    stampsOf: stampsOf, leftText: leftText
+    stampsOf: stampsOf, leftText: leftText,
+    safeUrl: safeUrl, menuLink: menuLink, landing: landing
   };
 })();
 
