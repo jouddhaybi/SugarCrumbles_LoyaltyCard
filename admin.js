@@ -1,4 +1,4 @@
-// Owner dashboard: login, Products (step 2) and Settings (step 1).
+// Owner dashboard: login, Orders and Loyalty cards (step 7), Products (step 2) and Settings (step 1).
 (function () {
   const $ = (id) => document.getElementById(id);
   const FIELDS = ["stamps_goal", "reward_text", "reward_text_ar", "whatsapp", "delivery_fee", "exchange_rate"];
@@ -17,8 +17,8 @@
   let editing = null; // product being edited
 
   // ---------- helpers ----------
-  async function api(action, body) {
-    const r = await fetch("/api/admin?a=" + action, {
+  async function api(action, body, params) {
+    const r = await fetch("/api/admin?a=" + action + (params ? "&" + new URLSearchParams(params) : ""), {
       method: body ? "POST" : "GET",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
@@ -108,6 +108,7 @@
     }
     $("login").hidden = true;
     $("app").hidden = false;
+    refreshPending();
     await route();
   }
 
@@ -136,9 +137,10 @@
   // ---------- views ----------
   async function route() {
     if ($("app").hidden) return;
-    const h = location.hash.replace(/^#/, "") || "products";
+    const h = location.hash.replace(/^#/, "") || "orders";
     const [view, arg] = h.split("/");
-    const name = view === "product" ? "products" : view === "settings" ? "settings" : "products";
+    const NAV = { product: "products", products: "products", settings: "settings", orders: "orders", cards: "cards", card: "cards" };
+    const name = NAV[view] || "orders";
     document.querySelectorAll(".nav[data-view]").forEach((a) => {
       const on = a.dataset.view === name;
       a.classList.toggle("on", on);
@@ -154,20 +156,216 @@
       } else if (view === "product") {
         await loadProducts();
         openEditor(arg);
-      } else {
+      } else if (view === "products") {
         $("view-products").hidden = false;
         await loadProducts();
         renderList();
+      } else if (view === "cards") {
+        $("view-cards").hidden = false;
+        await loadCards(true);
+      } else if (view === "card") {
+        $("view-card").hidden = false;
+        await openCard(arg);
+      } else {
+        $("view-orders").hidden = false;
+        ordersStatus = ["pending", "approved", "rejected"].includes(arg) ? arg : "pending";
+        await loadOrders(true);
       }
     } catch (err) {
       if (err.status !== 401) {
-        $("view-products").hidden = false;
-        show($("listMsg"), err.message, true);
+        const v = document.querySelector(".view:not([hidden])") || $("view-orders");
+        v.hidden = false;
+        const m = v.querySelector(".msg");
+        if (m) show(m, err.message, true);
       }
     }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
+
+  // ---------- orders (step 7) ----------
+  let ordersStatus = "pending";
+  let ordersPage = 0;
+  let ordersBusy = false;
+  const when = (iso) =>
+    iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Beirut", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Beirut", day: "numeric", month: "short", year: "numeric" }) : "");
+  const usdAt = (n, r) => (Number(r) > 0 ? "$" + (Number(n || 0) / Number(r)).toFixed(2) : "");
+
+  function setPending(n) {
+    $("pendingBadge").textContent = n;
+    $("pendingBadge").hidden = !n;
+    $("pendingCount").textContent = n ? "(" + n + ")" : "";
+  }
+
+  async function loadOrders(reset) {
+    if (reset) ordersPage = 0;
+    document.querySelectorAll("[data-status]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.status === ordersStatus));
+    show($("ordersMsg"), "");
+    const d = await api("orders", null, { status: ordersStatus, page: ordersPage });
+    setPending(d.pending);
+    if (reset) $("orderList").textContent = "";
+    d.orders.forEach((o) => $("orderList").append(orderCard(o)));
+    if (!$("orderList").children.length)
+      $("orderList").append(el("p", { class: "empty box", text: ordersStatus === "pending" ? "No orders waiting. New ones show up here." : "No " + ordersStatus + " orders yet." }));
+    $("ordersMore").hidden = !d.more;
+  }
+
+  function orderCard(o) {
+    const items = el("ul", { class: "oitems" });
+    for (const i of o.items || []) {
+      const extra = [i.flavor_name, (i.toppings || []).map((t) => "+ " + t.name).join(", ")].filter(Boolean).join(" ");
+      items.append(el("li", {},
+        el("span", { text: i.quantity + " × " + i.product_name }),
+        extra ? el("small", { text: extra }) : null,
+        el("b", { text: lbp(i.line_total) })));
+    }
+    const wa = "https://wa.me/" + String(o.phone).replace(/\D/g, "");
+    const acts = el("div", { class: "oacts" });
+    const status = el("p", { class: "ostatus" });
+    if (o.status === "pending") {
+      acts.append(
+        el("button", { class: "btn", type: "button", text: "Approve", onclick: (e) => decide(o, "approve", e.target) }),
+        el("button", { class: "btn ghost", type: "button", text: "Reject", onclick: (e) => decide(o, "reject", e.target) }));
+    } else if (o.status === "approved") {
+      status.textContent = "Approved " + when(o.decided_at) + " · " + (o.stamp_given ? "1 stamp given" : o.customer_id ? "no stamp (card was full)" : "no stamp (no card when ordered)");
+    } else {
+      status.textContent = "Rejected " + when(o.decided_at) + " · no stamp";
+      acts.append(el("button", { class: "btn danger small", type: "button", text: "Delete", onclick: (e) => decide(o, "delete", e.target) }));
+    }
+    return el("article", { class: "ocard box", "data-id": o.id },
+      el("div", { class: "ohead" },
+        el("div", {},
+          el("h2", { text: "#" + o.id + " · " + o.name }),
+          el("div", { class: "muted small" }, el("span", { dir: "ltr", text: o.phone }), " · " + when(o.created_at)),
+          el("span", { class: "tag " + (o.customer_id ? "yes" : ""), text: o.customer_id ? "Has a loyalty card" : "No card when ordered" })),
+        el("div", { class: "contact" },
+          el("a", { class: "btn ghost small", href: wa, target: "_blank", rel: "noopener", text: "WhatsApp" }),
+          el("a", { class: "btn ghost small", href: "tel:+" + String(o.phone).replace(/\D/g, ""), text: "Call" }))),
+      items,
+      el("div", { class: "otot" },
+        el("span", { text: "Subtotal " + lbp(o.subtotal) }),
+        el("span", { text: "Delivery " + lbp(o.delivery_fee) }),
+        el("b", { text: "Total " + lbp(o.total) + (usdAt(o.total, o.exchange_rate) ? " · " + usdAt(o.total, o.exchange_rate) : "") })),
+      status.textContent ? status : null,
+      acts.children.length ? acts : null);
+  }
+
+  async function decide(o, what, btn) {
+    if (what === "reject" && !(await confirmBox("Reject order #" + o.id + "?", "No stamp is given. The order is kept under Rejected.", "Reject"))) return;
+    if (what === "delete" && !(await confirmBox("Delete order #" + o.id + "?", "This removes the rejected order for good.", "Delete"))) return;
+    const card = btn.closest(".ocard");
+    card.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    ordersBusy = true;
+    try {
+      const r = await api("order-" + what, { id: o.id });
+      let text = "Order #" + o.id + (what === "approve" ? " approved." : what === "reject" ? " rejected." : " deleted.");
+      if (what === "approve")
+        text += r.stamp_given ? " 1 stamp added (" + r.stamps + " of " + r.goal + ")." : r.has_card ? " No stamp: the card is already full." : " No stamp: no card when ordered.";
+      card.remove();
+      show($("ordersMsg"), text);
+      if (!$("orderList").children.length) await loadOrders(true).then(() => show($("ordersMsg"), text));
+      else refreshPending();
+    } catch (err) {
+      show($("ordersMsg"), err.message, true);
+      card.querySelectorAll("button").forEach((b) => (b.disabled = false));
+    } finally {
+      ordersBusy = false;
+    }
+  }
+
+  async function refreshPending() {
+    try { setPending((await api("pending")).pending); } catch (e) {}
+  }
+
+  document.querySelectorAll("[data-status]").forEach((b) =>
+    b.addEventListener("click", () => { location.hash = "orders/" + b.dataset.status; }));
+  $("ordersRefresh").addEventListener("click", () => loadOrders(true).catch((e) => show($("ordersMsg"), e.message, true)));
+  $("ordersMore").addEventListener("click", () => { ordersPage++; loadOrders(false).catch((e) => show($("ordersMsg"), e.message, true)); });
+
+  // Every 30 seconds: update the badge, and the Pending list when it is open and idle.
+  setInterval(() => {
+    if ($("app").hidden || document.hidden || ordersBusy) return;
+    if (!$("view-orders").hidden && ordersStatus === "pending" && ordersPage === 0 && !document.querySelector("dialog[open]"))
+      loadOrders(true).catch(() => {});
+    else refreshPending();
+  }, 30000);
+
+  // ---------- loyalty cards (step 7) ----------
+  let cardsPage = 0;
+  let cardsGoal = 9;
+  let searchTimer = null;
+  let currentCard = null;
+
+  async function loadCards(reset) {
+    if (reset) cardsPage = 0;
+    show($("cardsMsg"), "");
+    const d = await api("cards", null, { q: $("cardSearch").value.trim(), page: cardsPage });
+    cardsGoal = d.goal;
+    if (reset) $("cardRows").textContent = "";
+    for (const c of d.cards) {
+      const tr = el("tr", { class: "clickrow", tabindex: "0", onclick: () => (location.hash = "card/" + c.id),
+        onkeydown: (e) => { if (e.key === "Enter") location.hash = "card/" + c.id; } },
+        el("td", {}, el("b", { text: c.name })),
+        el("td", { dir: "ltr", text: c.phone }),
+        el("td", {}, el("span", { class: "pill" + (c.stamps >= d.goal ? " full" : ""), text: Math.min(c.stamps, d.goal) + " / " + d.goal })),
+        el("td", { class: "muted", text: day(c.created_at) }));
+      $("cardRows").append(tr);
+    }
+    if (!$("cardRows").children.length)
+      $("cardRows").append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: $("cardSearch").value.trim() ? "No card matches." : "No cards yet." })));
+    $("cardsMore").hidden = !d.more;
+  }
+  $("cardSearch").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadCards(true).catch((e) => show($("cardsMsg"), e.message, true)), 250);
+  });
+  $("cardsMore").addEventListener("click", () => { cardsPage++; loadCards(false).catch((e) => show($("cardsMsg"), e.message, true)); });
+
+  const SOURCE = { order: "Order", staff: "Staff", owner: "You" };
+  function renderCardView(d, note) {
+    currentCard = d.card;
+    const c = d.card, g = d.goal, s = Math.min(c.stamps, g);
+    $("cardName").textContent = c.name;
+    $("cardPhone").textContent = c.phone;
+    $("cardMade").textContent = "Card made " + day(c.created_at);
+    $("cardStamps").textContent = s;
+    $("cardGoal").textContent = " / " + g;
+    $("cardDots").textContent = "";
+    for (let i = 0; i < g; i++) $("cardDots").append(el("span", { class: i < s ? "on" : "" }));
+    $("cardMinus").disabled = s <= 0;
+    $("cardPlus").disabled = s >= g;
+    $("cardReset").disabled = s <= 0;
+    $("cardHistory").textContent = "";
+    for (const e of d.events) {
+      const what = e.change === "reset" ? "Card reset to 0" : (e.amount > 0 ? "+" : "") + e.amount + " stamp";
+      const by = SOURCE[e.source] || e.source;
+      $("cardHistory").append(el("li", {},
+        el("span", { text: what + " · " + by + (e.order_id ? " (order #" + e.order_id + ")" : "") }),
+        el("span", { class: "muted small", text: when(e.created_at) + " · now " + e.stamps_after })));
+    }
+    if (!d.events.length) $("cardHistory").append(el("li", { class: "muted", text: "No stamps yet." }));
+    show($("cardMsg"), note || "");
+  }
+  async function openCard(id) {
+    renderCardView(await api("card", null, { id }));
+  }
+  async function cardAction(action, body, note) {
+    const btns = ["cardMinus", "cardPlus", "cardReset"].map($);
+    btns.forEach((b) => (b.disabled = true));
+    try {
+      renderCardView(await api(action, body), note);
+    } catch (err) {
+      show($("cardMsg"), err.message, true);
+      btns.forEach((b) => (b.disabled = false));
+    }
+  }
+  $("cardPlus").addEventListener("click", () => cardAction("card-stamp", { id: currentCard.id, change: 1 }, "Stamp added."));
+  $("cardMinus").addEventListener("click", () => cardAction("card-stamp", { id: currentCard.id, change: -1 }, "Stamp removed."));
+  $("cardReset").addEventListener("click", async () => {
+    if (!(await confirmBox("Reset " + currentCard.name + "'s card?", "Stamps go back to 0. Do this when the customer gets their reward.", "Reset to 0"))) return;
+    cardAction("card-reset", { id: currentCard.id }, "Card reset to 0.");
+  });
 
   // ---------- products list ----------
   async function loadProducts() {

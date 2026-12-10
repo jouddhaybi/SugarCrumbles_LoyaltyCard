@@ -8,10 +8,18 @@
 //   products  GET                              -> categories + products with flavors/toppings
 //   product-save / product-active / product-delete / product-move      POST
 //   category-save / category-delete / category-move                    POST
+//   orders    GET ?status=pending|approved|rejected&page=  -> one page of orders + pending count
+//   pending   GET                              -> { pending } (badge)
+//   order-approve / order-reject / order-delete  POST {id}
+//   cards     GET ?q=&page=                    -> cards, search by phone digits or name
+//   card      GET ?id=                         -> one card + its last stamp changes
+//   card-stamp POST {id, change: 1|-1}  /  card-reset POST {id}
 import { rpc, select, update, DbError } from "./_lib/db.js";
 import { InputError } from "./_lib/errors.js";
-import { WRONG_PIN_DELAY_MS, sleep, action, body, cleanPin } from "./_lib/http.js";
+import { WRONG_PIN_DELAY_MS, sleep, action, body, query, cleanPin } from "./_lib/http.js";
 import * as products from "./_lib/products.js";
+import * as orders from "./_lib/orders.js";
+import * as cards from "./_lib/cards.js";
 import {
   COOKIE,
   getCookie,
@@ -39,7 +47,20 @@ const PRODUCT_ACTIONS = {
   "product-move": products.moveProduct,
   "category-save": products.saveCategory,
   "category-delete": products.deleteCategory,
-  "category-move": products.moveCategory
+  "category-move": products.moveCategory,
+  "order-approve": orders.approve,
+  "order-reject": orders.reject,
+  "order-delete": orders.del,
+  "card-stamp": cards.stamp,
+  "card-reset": cards.reset
+};
+
+// Read-only actions (GET); they get the query string values.
+const GET_ACTIONS = {
+  orders: (req) => orders.list({ status: query(req, "status"), page: query(req, "page") }),
+  pending: () => orders.pendingCount(),
+  cards: (req) => cards.list({ q: query(req, "q"), page: query(req, "page") }),
+  card: (req) => cards.detail({ id: query(req, "id") })
 };
 
 async function ownerPinHash() {
@@ -185,6 +206,10 @@ export default async function handler(req, res) {
 
     if (a === "products" && req.method === "GET") {
       return res.json(await products.list());
+    }
+
+    if (GET_ACTIONS[a] && req.method === "GET") {
+      return res.json(await GET_ACTIONS[a](req));
     }
 
     if (PRODUCT_ACTIONS[a] && req.method === "POST") {

@@ -40,13 +40,13 @@
           <div class="logo small" aria-hidden="true">🍩</div>
           <span class="bizname"></span>
         </div>
-        <a class="nav soon" href="#orders" aria-disabled="true">
+        <a class="nav" href="#orders" data-view="orders">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>
-          <span>Orders</span><em>soon</em>
+          <span>Orders</span><b class="badge" id="pendingBadge" hidden></b>
         </a>
-        <a class="nav soon" href="#cards" aria-disabled="true">
+        <a class="nav" href="#cards" data-view="cards">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2 20c1-4 4-6 7-6s6 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .8 3.5 3 4 6" /></svg>
-          <span>Loyalty cards</span><em>soon</em>
+          <span>Loyalty cards</span>
         </a>
         <a class="nav" href="#products" data-view="products">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>
@@ -67,6 +67,69 @@
       </nav>
 
       <main class="main">
+        <!-- Orders -->
+        <section id="view-orders" class="view" hidden>
+          <div class="head">
+            <h1>Orders</h1>
+            <button class="btn ghost" type="button" id="ordersRefresh">Refresh</button>
+          </div>
+          <div class="chips" role="group" aria-label="Order status">
+            <button class="chip" type="button" data-status="pending">Pending <span id="pendingCount"></span></button>
+            <button class="chip" type="button" data-status="approved">Approved</button>
+            <button class="chip" type="button" data-status="rejected">Rejected</button>
+          </div>
+          <p id="ordersMsg" class="msg" role="status" hidden></p>
+          <div class="olist" id="orderList"></div>
+          <button class="btn ghost small" type="button" id="ordersMore" hidden>Show more</button>
+          <p class="muted small">Approve gives 1 stamp when the customer had a card when they ordered (not past the goal). Reject gives no stamp and keeps the order. Only rejected orders can be deleted. The list refreshes every 30 seconds.</p>
+        </section>
+
+        <!-- Loyalty cards -->
+        <section id="view-cards" class="view" hidden>
+          <div class="head"><h1>Loyalty cards</h1></div>
+          <input id="cardSearch" class="search" type="search" placeholder="Search by phone or name" aria-label="Search cards by phone or name" />
+          <p id="cardsMsg" class="msg" role="status" hidden></p>
+          <div class="tablebox">
+            <table class="ptable ctable">
+              <thead><tr><th>Name</th><th>Phone</th><th>Stamps</th><th>Card made</th></tr></thead>
+              <tbody id="cardRows"></tbody>
+            </table>
+          </div>
+          <button class="btn ghost small" type="button" id="cardsMore" hidden>Show more</button>
+        </section>
+
+        <!-- One card -->
+        <section id="view-card" class="view" hidden>
+          <div class="head">
+            <h1 id="cardName">Card</h1>
+            <a class="btn ghost" href="#cards">Back to cards</a>
+          </div>
+          <p id="cardMsg" class="msg" role="status" hidden></p>
+          <div class="cols">
+            <div class="box">
+              <div class="cardtop">
+                <div>
+                  <div class="muted small">Phone</div>
+                  <div class="big" id="cardPhone" dir="ltr"></div>
+                  <div class="muted small" id="cardMade"></div>
+                </div>
+                <div class="stampcount"><b id="cardStamps"></b><span id="cardGoal"></span></div>
+              </div>
+              <div class="dots" id="cardDots" aria-hidden="true"></div>
+              <div class="row start">
+                <button class="btn ghost" type="button" id="cardMinus">− Remove stamp</button>
+                <button class="btn dark" type="button" id="cardPlus">+ Add stamp</button>
+              </div>
+              <button class="btn danger small" type="button" id="cardReset">Reset card to 0</button>
+              <p class="muted small">Reset when the customer gets their reward. Changes here are saved as "owner".</p>
+            </div>
+            <div class="box">
+              <h2>Recent stamp changes</h2>
+              <ul class="history" id="cardHistory"></ul>
+            </div>
+          </div>
+        </section>
+
         <!-- Products list -->
         <section id="view-products" class="view" hidden>
           <div class="head">

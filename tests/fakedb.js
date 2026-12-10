@@ -23,9 +23,58 @@ export function createFakeDb() {
     product_toppings: [
       { id: 1, product_id: 1, name: "Banana", name_ar: "موز", price: 45000, active: true, sort_order: 1 }
     ],
+    customers: [
+      { id: 1, name: "Rana", phone: "70111222", stamps: 8, created_at: "2026-12-10T10:00:00Z" },
+      { id: 2, name: "Sami", phone: "71333444", stamps: 0, created_at: "2026-12-10T11:00:00Z" }
+    ],
+    orders: [
+      { id: 1, customer_id: 1, name: "Rana", phone: "70111222", status: "pending", subtotal: 315000, delivery_fee: 100000, total: 415000, exchange_rate: 90000, stamp_given: false, created_at: "2026-12-10T12:00:00Z", decided_at: null },
+      { id: 2, customer_id: null, name: "Walk", phone: "76000000", status: "pending", subtotal: 315000, delivery_fee: 100000, total: 415000, exchange_rate: 90000, stamp_given: false, created_at: "2026-12-10T12:05:00Z", decided_at: null },
+      { id: 3, customer_id: 2, name: "Sami", phone: "71333444", status: "rejected", subtotal: 1, delivery_fee: 0, total: 1, exchange_rate: 90000, stamp_given: false, created_at: "2026-12-10T09:00:00Z", decided_at: "2026-12-10T09:10:00Z" }
+    ],
+    order_items: [
+      { id: 1, order_id: 1, product_name: "Waffle", product_name_ar: "وافل", flavor_name: null, flavor_name_ar: null, toppings: [], quantity: 1, unit_price: 315000, line_total: 315000 },
+      { id: 2, order_id: 2, product_name: "Crepe", product_name_ar: "كريب", flavor_name: "Nutella", flavor_name_ar: "نوتيلا", toppings: [{ id: 1, name: "Banana", name_ar: "موز", price: 45000 }], quantity: 1, unit_price: 405000, line_total: 405000 }
+    ],
+    stamp_events: [],
     nextId: 100,
     calls: []
   };
+
+  // Same rules as the database's stamp functions.
+  function applyStamp(c, delta, source, orderId = null) {
+    const goal = db.settings.stamps_goal;
+    const after = Math.max(0, Math.min(goal, c.stamps + delta));
+    const changed = after !== c.stamps;
+    if (changed) {
+      db.stamp_events.push({ id: db.nextId++, customer_id: c.id, order_id: orderId, change: delta > 0 ? "add" : "remove",
+        amount: after - c.stamps, stamps_after: after, source, created_at: new Date().toISOString() });
+      c.stamps = after;
+    }
+    return { stamps: after, goal, changed };
+  }
+  function orderRpc(path, body) {
+    const o = db.orders.find((x) => x.id === body.p_order_id);
+    if (path === "rpc/approve_order") {
+      if (!o) return fail("Order not found");
+      if (o.status !== "pending") return fail("Order is already " + o.status);
+      const c = db.customers.find((x) => x.id === o.customer_id);
+      const card = c ? applyStamp(c, 1, "order", o.id) : null;
+      Object.assign(o, { status: "approved", decided_at: new Date().toISOString(), stamp_given: !!(card && card.changed) });
+      return ok({ order_id: o.id, has_card: !!c, card });
+    }
+    if (path === "rpc/reject_order") {
+      if (!o || o.status !== "pending") return fail("Order not found or not pending");
+      Object.assign(o, { status: "rejected", decided_at: new Date().toISOString() });
+      return new Response("", { status: 200 });
+    }
+    if (path === "rpc/delete_order") {
+      if (!o || o.status !== "rejected") return fail("Only rejected orders can be deleted");
+      db.orders = db.orders.filter((x) => x !== o);
+      db.order_items = db.order_items.filter((x) => x.order_id !== o.id);
+      return new Response("", { status: 200 });
+    }
+  }
 
   const fail = (msg, code = "P0001", status = 400) =>
     new Response(JSON.stringify({ message: msg, code }), { status });
@@ -74,9 +123,17 @@ export function createFakeDb() {
   function query(rows, params) {
     let out = rows.slice();
     for (const [k, v] of params) {
-      if (["select", "order", "limit"].includes(k) || k.includes(".")) continue;
+      if (["select", "order", "limit", "offset", "or"].includes(k) || k.includes(".")) continue;
       if (v.startsWith("eq.")) out = out.filter((r) => String(r[k]) === v.slice(3));
       if (v === "is.null") out = out.filter((r) => r[k] === null);
+    }
+    const or = params.get("or");
+    if (or) {
+      const conds = or.replace(/^\(|\)$/g, "").split(",").map((c) => c.split("."));
+      out = out.filter((r) => conds.some(([f, op, ...rest]) => {
+        const v = rest.join(".").replace(/^\*|\*$/g, "");
+        return op === "like" ? String(r[f]).includes(v) : String(r[f]).toLowerCase().includes(v.toLowerCase());
+      }));
     }
     const order = params.get("order");
     if (order) {
@@ -88,7 +145,8 @@ export function createFakeDb() {
         return 0;
       });
     }
-    if (params.get("limit")) out = out.slice(0, Number(params.get("limit")));
+    const off = Number(params.get("offset") || 0);
+    if (params.get("limit")) out = out.slice(off, off + Number(params.get("limit")));
     return out;
   }
 
@@ -104,10 +162,30 @@ export function createFakeDb() {
       return new Response("", { status: 200 });
     }
     if (path === "rpc/save_product") return saveProduct(body.p);
+    if (["rpc/approve_order", "rpc/reject_order", "rpc/delete_order"].includes(path)) return orderRpc(path, body);
+    if (path === "rpc/change_stamps") {
+      if (!["staff", "owner"].includes(body.p_source)) return fail("Bad source");
+      const c = db.customers.find((x) => x.phone === body.p_phone);
+      if (!c) return fail("No card for this number");
+      return ok(applyStamp(c, body.p_delta, body.p_source));
+    }
+    if (path === "rpc/reset_card") {
+      const c = db.customers.find((x) => x.id === body.p_customer_id);
+      if (!c) return fail("Card not found");
+      db.stamp_events.push({ id: db.nextId++, customer_id: c.id, order_id: null, change: "reset", amount: -c.stamps, stamps_after: 0, source: "owner", created_at: new Date().toISOString() });
+      c.stamps = 0;
+      return new Response("", { status: 200 });
+    }
     if (path === "settings_private") return ok([{ owner_pin_hash: db.hashes.owner }]);
     if (path === "settings") {
       if (init.method === "PATCH") Object.assign(db.settings, body);
       return ok([db.settings]);
+    }
+    if (["customers", "orders", "stamp_events"].includes(path) && init.method === "GET") {
+      let rows = query(db[path], u.searchParams);
+      if (path === "orders" && (u.searchParams.get("select") || "").includes("items:order_items"))
+        rows = rows.map((o) => ({ ...o, items: db.order_items.filter((i) => i.order_id === o.id) }));
+      return ok(rows);
     }
     if (!["categories", "products"].includes(path)) return fail("not found", "PGRST", 404);
     const table = db[path];
