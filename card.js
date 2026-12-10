@@ -1,6 +1,5 @@
 // Shared by the customer page and the staff page.
 // Draws the stamp card: one glazed donut per stamp, then a gift for the free treat.
-const GOAL = 9;
 
 function blobPath(cx, cy, r, amp, lobes, phase) {
   const n = 56;
@@ -67,9 +66,4 @@ function renderCard(grid, stamps, goal, idle, free, label) {
     "aria-label",
     label || (idle ? "Stamp card" : `${stamps} of ${goal} stamps${ready ? ", free treat ready" : ""}`)
   );
-}
-
-function stampsLeftText(stamps, goal) {
-  const left = goal - stamps;
-  return `${left} more ${left === 1 ? "stamp" : "stamps"} for a free treat`;
 }

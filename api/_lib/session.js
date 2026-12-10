@@ -3,7 +3,9 @@
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 
 export const COOKIE = "owner_session";
-export const HOURS = 12;
+export const STAFF_COOKIE = "staff_session";
+export const HOURS = 12; // owner login
+export const STAFF_HOURS = 24 * 30; // the shop phone stays logged in until the staff PIN changes
 
 function secret() {
   const s = process.env.SESSION_SECRET || "";
@@ -24,9 +26,9 @@ export function pinVersion(pinHash) {
     .slice(0, 16);
 }
 
-export function makeToken(role, pinVer, now = Date.now()) {
+export function makeToken(role, pinVer, now = Date.now(), hours = HOURS) {
   const data = b64(
-    JSON.stringify({ role, v: pinVer, exp: now + HOURS * 3600 * 1000 })
+    JSON.stringify({ role, v: pinVer, exp: now + hours * 3600 * 1000 })
   );
   return `${data}.${sign(data)}`;
 }
@@ -58,10 +60,10 @@ export function getCookie(req, name) {
   return null;
 }
 
-export function loginCookie(token) {
-  return `${COOKIE}=${encodeURIComponent(token)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${HOURS * 3600}`;
+export function loginCookie(token, name = COOKIE, hours = HOURS) {
+  return `${name}=${encodeURIComponent(token)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${hours * 3600}`;
 }
 
-export function logoutCookie() {
-  return `${COOKIE}=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+export function logoutCookie(name = COOKIE) {
+  return `${name}=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 }

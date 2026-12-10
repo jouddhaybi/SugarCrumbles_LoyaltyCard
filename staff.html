@@ -7,13 +7,13 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Sugar Grumbles staff</title>
+    <title>Sugar Crumbles staff</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍩</text></svg>"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600&family=Kaushan+Script&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600&family=Kaushan+Script&family=Cairo:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
@@ -21,40 +21,44 @@
   </head>
   <body>
     <div class="wrap">
-      <img class="homeImg" src="images/Home.webp" alt="Sugar Grumbles" />
-      <div class="staffbar">Staff only</div>
+      <div class="top">
+        <img class="homeImg" src="images/Home.webp" alt="Sugar Crumbles" />
+        <button type="button" class="lang" id="lang">عربي</button>
+      </div>
+      <div class="staffbar" id="bar">Staff only</div>
       <main>
-        <div class="panel">
-          <input
-            id="pin"
-            type="password"
-            inputmode="numeric"
-            placeholder="Staff PIN"
-            aria-label="Staff PIN"
-            autocomplete="off"
-          />
-          <form id="find" class="find">
-            <input
-              id="phone"
-              type="tel"
-              placeholder="Customer phone number"
-              aria-label="Customer phone number"
-              enterkeyhint="go"
-            />
-            <button class="go" type="submit" aria-label="Show card">&#10140;</button>
-          </form>
-          <button id="scan" class="dark" type="button">Scan customer code</button>
+        <!-- Log in with the staff PIN -->
+        <form class="panel" id="f-login" novalidate hidden>
+          <label class="lbl" for="pin" id="l-pin">Staff PIN</label>
+          <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" dir="ltr" />
+          <button id="b-login" type="submit">Log in</button>
+        </form>
+
+        <!-- Find a customer -->
+        <div id="work" hidden>
+          <div class="panel">
+            <form id="find" class="find">
+              <input id="phone" type="tel" inputmode="tel" maxlength="20" dir="ltr" enterkeyhint="go" />
+              <button class="go" type="submit" id="b-find">&#10140;</button>
+            </form>
+            <button id="scan" class="dark" type="button">Scan customer code</button>
+          </div>
+          <div class="scanner" id="scanner" hidden>
+            <video id="video" playsinline muted></video>
+            <button id="cancelScan" class="sec" type="button">Cancel scan</button>
+          </div>
         </div>
-        <div class="scanner" id="scanner" hidden>
-          <video id="video" playsinline muted></video>
-          <button id="cancelScan" class="sec" type="button">Cancel scan</button>
-        </div>
+
         <p id="msg" class="staffmsg" aria-live="polite" hidden></p>
+
         <section id="result" hidden>
-          <div class="card" aria-label="Customer card">
+          <div class="card" aria-labelledby="cname">
             <div class="cardhead">
-              <h1>Customer card</h1>
-              <p class="count" id="count" aria-live="polite"></p>
+              <div>
+                <h1 id="cname"></h1>
+                <p class="script" id="cphone" dir="ltr"></p>
+              </div>
+              <p class="count" id="count" dir="ltr" aria-live="polite"></p>
             </div>
             <div class="grid" id="grid" role="img"></div>
           </div>
@@ -62,169 +66,15 @@
             <button id="unstamp" class="sec" type="button">Remove stamp</button>
             <button id="stamp" class="dark" type="button">Add stamp</button>
           </div>
-          <button id="redeem" class="gold" type="button" hidden>
-            Redeem free treat
-          </button>
         </section>
+
+        <div class="panel" id="f-out" hidden>
+          <button id="b-logout" type="button" class="link">Log out</button>
+        </div>
       </main>
     </div>
     <script src="lib/jsQR.js"></script>
     <script src="card.js"></script>
-    <script>
-      const $ = (id) => document.getElementById(id);
-      const PIN_KEY = "sg-staff-pin";
-      let shown = "";
-
-      // The PIN is remembered on this phone after it works once.
-      try {
-        $("pin").value = localStorage.getItem(PIN_KEY) || "";
-      } catch (e) {}
-
-      function say(t) {
-        $("msg").textContent = t;
-        $("msg").hidden = !t;
-      }
-
-      async function call(action) {
-        const phone = $("phone").value.replace(/\D/g, "");
-        const buttons = document.querySelectorAll("button");
-        buttons.forEach((b) => (b.disabled = true));
-        try {
-          const r = action
-            ? await fetch("/api/card", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ phone, action, pin: $("pin").value })
-              })
-            : await fetch("/api/card?phone=" + phone);
-          const d = await r.json();
-          if (!r.ok) {
-            if (r.status === 401) {
-              try {
-                localStorage.removeItem(PIN_KEY);
-              } catch (e) {}
-            }
-            throw new Error(d.error);
-          }
-          if (action) {
-            try {
-              localStorage.setItem(PIN_KEY, $("pin").value);
-            } catch (e) {}
-          }
-          shown = phone;
-          renderCard($("grid"), d.stamps, d.goal, false);
-          $("count").textContent = `${d.stamps} of ${d.goal}`;
-          $("result").hidden = false;
-          $("unstamp").disabled = d.stamps === 0;
-          const full = d.stamps >= d.goal;
-          $("redeem").hidden = !full;
-          $("stamp").hidden = full;
-          let text = "";
-          if (action === "redeem") text = "Redeemed. The card starts again.";
-          else if (full) text = "Card is full. Give the free treat, then tap Redeem.";
-          else if (action === "stamp") text = `Stamp added. ${stampsLeftText(d.stamps, d.goal)}.`;
-          else if (action === "unstamp") text = `Stamp removed. ${stampsLeftText(d.stamps, d.goal)}.`;
-          say(text);
-        } catch (e) {
-          say(e.message);
-        }
-        buttons.forEach((b) => (b.disabled = false));
-        if (shown) $("unstamp").disabled = $("count").textContent.startsWith("0 ");
-      }
-
-      // Camera scanner for the customer's code.
-      let stream = null;
-      let scanning = false;
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-
-      function stopScan() {
-        scanning = false;
-        if (stream) {
-          stream.getTracks().forEach((t) => t.stop());
-          stream = null;
-        }
-        $("video").srcObject = null;
-        $("scanner").hidden = true;
-      }
-
-      async function startScan() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          say("This browser can’t use the camera. Type the number instead.");
-          return;
-        }
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } },
-            audio: false
-          });
-        } catch (e) {
-          say("Allow camera access to scan, or type the number instead.");
-          return;
-        }
-        const video = $("video");
-        video.srcObject = stream;
-        video.muted = true;
-        video.setAttribute("playsinline", "");
-        try {
-          await video.play();
-        } catch (e) {}
-        $("scanner").hidden = false;
-        say("Point the camera at the customer’s code.");
-        scanning = true;
-        requestAnimationFrame(tick);
-      }
-
-      function tick() {
-        if (!scanning) return;
-        const v = $("video");
-        if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth) {
-          const scale = Math.min(1, 640 / v.videoWidth);
-          canvas.width = Math.round(v.videoWidth * scale);
-          canvas.height = Math.round(v.videoHeight * scale);
-          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(img.data, img.width, img.height, {
-            inversionAttempts: "dontInvert"
-          });
-          if (code && /^SG:\d{7,15}$/.test(code.data)) {
-            onScanned(code.data.slice(3));
-            return;
-          }
-        }
-        requestAnimationFrame(tick);
-      }
-
-      async function onScanned(phone) {
-        stopScan();
-        $("phone").value = phone;
-        await call();
-        if (shown === phone) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-
-      $("scan").onclick = startScan;
-      $("cancelScan").onclick = () => {
-        stopScan();
-        say("Scan cancelled.");
-      };
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) stopScan();
-      });
-      window.addEventListener("pagehide", stopScan);
-
-      $("find").onsubmit = (e) => {
-        e.preventDefault();
-        call();
-      };
-      $("stamp").onclick = () => call("stamp");
-      $("unstamp").onclick = () => call("unstamp");
-      $("redeem").onclick = () => call("redeem");
-      $("phone").oninput = () => {
-        // A different number: hide the old card until it is looked up.
-        shown = "";
-        $("result").hidden = true;
-        say("");
-      };
-    </script>
+    <script src="staff-page.js"></script>
   </body>
 </html>

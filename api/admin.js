@@ -10,6 +10,7 @@
 //   category-save / category-delete / category-move                    POST
 import { rpc, select, update, DbError } from "./_lib/db.js";
 import { InputError } from "./_lib/errors.js";
+import { WRONG_PIN_DELAY_MS, sleep, action, body, cleanPin } from "./_lib/http.js";
 import * as products from "./_lib/products.js";
 import {
   COOKIE,
@@ -20,8 +21,6 @@ import {
   readToken,
   pinVersion
 } from "./_lib/session.js";
-
-const WRONG_PIN_DELAY_MS = 800;
 
 export const SETTINGS_FIELDS = [
   "stamps_goal",
@@ -43,29 +42,6 @@ const PRODUCT_ACTIONS = {
   "category-move": products.moveCategory
 };
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function action(req) {
-  if (req.query && req.query.a) return String(req.query.a);
-  try {
-    return new URL(req.url, "http://x").searchParams.get("a") || "";
-  } catch {
-    return "";
-  }
-}
-
-function body(req) {
-  if (req.body && typeof req.body === "object") return req.body;
-  if (typeof req.body === "string") {
-    try {
-      return JSON.parse(req.body);
-    } catch {
-      return {};
-    }
-  }
-  return {};
-}
-
 async function ownerPinHash() {
   const rows = await select("settings_private", "id=eq.1&select=owner_pin_hash");
   return rows && rows[0] ? rows[0].owner_pin_hash : null;
@@ -76,11 +52,6 @@ async function loggedIn(req) {
   const p = readToken(getCookie(req, COOKIE));
   if (!p || p.role !== "owner") return false;
   return p.v === pinVersion(await ownerPinHash());
-}
-
-function cleanPin(v) {
-  const s = String(v ?? "").trim();
-  return /^[0-9]{4,12}$/.test(s) ? s : null;
 }
 
 function toNumber(v, name) {

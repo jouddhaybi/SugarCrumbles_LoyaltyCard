@@ -404,3 +404,7 @@ html[lang="ar"] h1 {
   color: #b3261e;
   font-weight: 600;
 }
+/* The staff message sits on the page, not on the dark card. */
+#msg.staffmsg {
+  color: var(--ink);
+}
