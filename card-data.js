@@ -107,7 +107,22 @@ var CardData = (function () {
     return { off: true };
   }
 
+  // The menu's "My loyalty card" button adds the customer's saved phone and
+  // name after "#", e.g. "#phone=70123456&name=Rana", so the card opens with
+  // no typing. Returns { phone, name } or null when there is no valid phone.
+  function fromLink(hash) {
+    var q = String(hash || "").replace(/^#/, ""), out = { phone: "", name: "" };
+    q.split("&").forEach(function (part) {
+      var i = part.indexOf("="), k = i < 0 ? part : part.slice(0, i), v = i < 0 ? "" : part.slice(i + 1);
+      try { v = decodeURIComponent(v.replace(/\+/g, " ")); } catch (e) { v = ""; }
+      if (k === "phone") out.phone = cleanPhone(v);
+      if (k === "name") out.name = v.replace(/\s+/g, " ").trim().slice(0, 80);
+    });
+    return validPhone(out.phone) ? out : null;
+  }
+
   return {
+    fromLink: fromLink,
     settings: settings, getCard: getCard, createCard: createCard,
     cleanPhone: cleanPhone, validPhone: validPhone, goalOf: goalOf,
     stampsOf: stampsOf, leftText: leftText,

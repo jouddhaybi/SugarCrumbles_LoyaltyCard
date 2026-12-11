@@ -121,3 +121,15 @@ test("settings asks for the addresses and which parts are on", async () => {
   await CardData.settings();
   for (const c of ["menu_on", "loyalty_on", "menu_url", "card_url", "logo_url"]) assert.match(calls[0].url, new RegExp(c));
 });
+
+test("fromLink reads the phone and name the menu sends", () => {
+  assert.deepEqual(CardData.fromLink("#phone=70123456&name=Rana"), { phone: "70123456", name: "Rana" });
+  assert.deepEqual(CardData.fromLink("#phone=%2B961%2070-123%20456&name=Rana%20%20Haddad%20"), { phone: "96170123456", name: "Rana Haddad" });
+  assert.deepEqual(CardData.fromLink("#name=" + encodeURIComponent("رنا") + "&phone=70123456"), { phone: "70123456", name: "رنا" });
+  assert.deepEqual(CardData.fromLink("#phone=70123456"), { phone: "70123456", name: "" });
+  assert.equal(CardData.fromLink(""), null);
+  assert.equal(CardData.fromLink("#phone=123"), null);
+  assert.equal(CardData.fromLink("#phone=%E0%A4%A"), null, "broken encoding is ignored");
+  assert.equal(CardData.fromLink("#name=Rana"), null);
+  assert.equal(CardData.fromLink("#phone=70123456&name=" + "x".repeat(200)).name.length, 80);
+});

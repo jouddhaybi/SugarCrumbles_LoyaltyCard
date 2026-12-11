@@ -39,7 +39,7 @@ beforeEach(async () => {
 test("orders and cards need the owner login (the staff login is not enough)", async () => {
   cookie = null;
   for (const a of ["orders", "pending", "cards", "card"]) assert.equal((await call(a)).status, 401, a);
-  for (const a of ["order-approve", "order-reject", "order-delete", "card-stamp", "card-reset"])
+  for (const a of ["order-approve", "order-reject", "order-delete", "card-stamp", "card-reset", "card-delete"])
     assert.equal((await post(a, { id: 1, change: 1 })).status, 401, a);
   assert.equal(fake.db.orders[0].status, "pending");
   assert.equal(fake.db.customers[0].stamps, 8);
@@ -130,4 +130,26 @@ test("a card shows its stamp history; owner can add, remove and reset", async ()
   assert.equal((await post("card-stamp", { id: 1, change: 3 })).status, 400);
   assert.equal((await post("card-reset", { id: 999 })).status, 400);
   assert.equal((await call("card", { q: { id: "999" } })).status, 400);
+});
+
+test("owner can delete a card: stamp history goes, orders stay unlinked", async () => {
+  await post("card-stamp", { id: 1, change: -1 });
+  assert.equal(fake.db.stamp_events.length, 1);
+  const r = await post("card-delete", { id: 1 });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { ok: true });
+  assert.deepEqual(fake.db.customers.map((c) => c.id), [2]);
+  assert.equal(fake.db.stamp_events.length, 0);
+  const o = fake.db.orders.find((x) => x.id === 1);
+  assert.ok(o, "order kept for stats");
+  assert.equal(o.customer_id, null);
+  assert.equal((await call("card", { q: { id: "1" } })).status, 400);
+  assert.equal((await post("card-delete", { id: 1 })).status, 400, "already gone");
+  assert.equal((await post("card-delete", { id: "1 or 1=1" })).status, 400);
+  assert.equal((await post("card-delete", {})).status, 400);
+});
+
+test("deleting a card needs a POST", async () => {
+  assert.notEqual((await call("card-delete", { q: { id: "2" } })).status, 200);
+  assert.equal(fake.db.customers.length, 2);
 });

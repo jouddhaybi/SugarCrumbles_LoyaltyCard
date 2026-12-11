@@ -13,7 +13,7 @@
 //   order-approve / order-reject / order-delete  POST {id}
 //   cards     GET ?q=&page=                    -> cards, search by phone digits or name
 //   card      GET ?id=                         -> one card + its last stamp changes
-//   card-stamp POST {id, change: 1|-1}  /  card-reset POST {id}
+//   card-stamp POST {id, change: 1|-1}  /  card-reset POST {id}  /  card-delete POST {id}
 import { rpc, select, update, DbError } from "./_lib/db.js";
 import { InputError } from "./_lib/errors.js";
 import { WRONG_PIN_DELAY_MS, sleep, action, body, query, cleanPin } from "./_lib/http.js";
@@ -53,7 +53,8 @@ const PRODUCT_ACTIONS = {
   "order-reject": orders.reject,
   "order-delete": orders.del,
   "card-stamp": cards.stamp,
-  "card-reset": cards.reset
+  "card-reset": cards.reset,
+  "card-delete": cards.del
 };
 
 // Read-only actions (GET); they get the query string values.

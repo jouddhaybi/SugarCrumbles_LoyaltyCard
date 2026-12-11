@@ -221,6 +221,14 @@ export function createFakeDb() {
       if (init.method === "PATCH") Object.assign(db.settings, body);
       return ok([db.settings]);
     }
+    if (path === "customers" && init.method === "DELETE") {
+      const hit = query(db.customers, u.searchParams);
+      const gone = (id) => hit.some((h) => h.id === id);
+      db.customers = db.customers.filter((r) => !hit.includes(r));
+      db.stamp_events = db.stamp_events.filter((e) => !gone(e.customer_id)); // on delete cascade
+      db.orders.forEach((o) => { if (gone(o.customer_id)) o.customer_id = null; }); // on delete set null
+      return ok(hit);
+    }
     if (["customers", "orders", "stamp_events"].includes(path) && init.method === "GET") {
       let rows = query(db[path], u.searchParams);
       if (path === "orders" && (u.searchParams.get("select") || "").includes("items:order_items"))
