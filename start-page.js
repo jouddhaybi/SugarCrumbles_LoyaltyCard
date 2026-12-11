@@ -10,7 +10,6 @@
       menuSub: "Order and send it on WhatsApp",
       card: "My loyalty card",
       cardSub: "Collect stamps, get a free treat",
-      wait: "One moment…",
       off: "This page isn't available right now.",
       error: "Couldn't load the page. Check your connection and try again.",
       retry: "Try again",
@@ -25,7 +24,6 @@
       menuSub: "اطلب وأرسل طلبك على واتساب",
       card: "بطاقة الولاء",
       cardSub: "اجمع الأختام واحصل على مكافأة مجانية",
-      wait: "لحظة…",
       off: "هذه الصفحة غير متاحة حاليًا.",
       error: "تعذّر تحميل الصفحة. تحقق من اتصالك وحاول مرة أخرى.",
       retry: "حاول مرة أخرى",
@@ -54,8 +52,9 @@
     $("follow").textContent = t.follow;
     $("retry").textContent = t.retry;
     $("choices").hidden = !(plan && plan.show);
+    $("skel").hidden = !!plan || failed;
     $("retry").hidden = !failed;
-    $("msg").textContent = failed ? t.error : plan && plan.off ? t.off : plan && plan.show ? "" : t.wait;
+    $("msg").textContent = failed ? t.error : plan && plan.off ? t.off : "";
   }
 
   function load() {

@@ -64,17 +64,21 @@
   }
 
   /* ---- list of every card, filtered by what is typed in the phone box ---- */
-  var list = { q: "", page: 0, rows: [], more: false, goal: 9, err: false, seq: 0 }, timer = null;
+  var list = { q: "", page: 0, rows: [], more: false, goal: 9, err: false, seq: 0, loading: false }, timer = null;
   function loadList(reset) {
     var q = $("phone").value.replace(/\D/g, "");
     if (reset) { list.q = q; list.page = 0; list.rows = []; }
     var mine = ++list.seq;
+    list.loading = true;
+    if (reset) renderList();
     return api("cards", { q: "&q=" + list.q + "&page=" + list.page }).then(function (d) {
       if (mine !== list.seq) return;
+      list.loading = false;
       list.rows = list.rows.concat(d.cards); list.more = d.more; list.goal = d.goal; list.err = false;
       renderList();
     }, function (e) {
       if (mine !== list.seq) return;
+      list.loading = false;
       if (e && e.status === 401) { loggedOut(); return; }
       list.err = true; renderList();
     });
@@ -98,7 +102,14 @@
       if (card && card.phone === c.phone) b.setAttribute("aria-current", "true");
       li.appendChild(b); ul.appendChild(li);
     });
-    var m = list.err ? t.listErr : !list.rows.length ? (list.q ? t.noMatch : t.none) : "";
+    if (list.loading && !list.rows.length) {
+      for (var i = 0; i < 4; i++) {
+        var li = document.createElement("li");
+        li.innerHTML = '<span class="sk sk-row"></span>';
+        ul.appendChild(li);
+      }
+    }
+    var m = list.err ? t.listErr : list.loading || list.rows.length ? "" : list.q ? t.noMatch : t.none;
     $("listMsg").textContent = m; $("listMsg").hidden = !m;
     $("more").textContent = t.more;
     $("more").hidden = !list.more || list.err;
@@ -129,6 +140,7 @@
     $("cancelScan").textContent = t.cancel;
     $("stamp").textContent = t.add;
     $("unstamp").textContent = t.remove;
+    $("skel").hidden = state !== "loading";
     $("f-login").hidden = state !== "login";
     $("work").hidden = state !== "work";
     $("f-out").hidden = state !== "work";

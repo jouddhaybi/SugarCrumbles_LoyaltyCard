@@ -60,7 +60,8 @@
     }
   };
   var $ = function (id) { return document.getElementById(id); };
-  var lang = "en", st = null, card = null, view = "phone", busy = false;
+  // booting: settings (and a remembered card) are still loading, so a skeleton shows.
+  var lang = "en", st = null, card = null, view = "phone", busy = false, booting = true;
   // Opened from the menu's "My loyalty card" button: phone (and name) come in
   // the link, so the card opens, or is made, with no typing.
   var link = CardData.fromLink(location.hash);
@@ -129,9 +130,15 @@
     setBusy(busy);
 
     var off = st && st.loyalty_on === false;
-    $("f-phone").hidden = off || view !== "phone";
-    $("f-name").hidden = off || view !== "name";
-    $("f-card").hidden = off || view !== "card";
+    $("f-phone").hidden = booting || off || view !== "phone";
+    $("f-name").hidden = booting || off || view !== "name";
+    $("f-card").hidden = booting || off || view !== "card";
+    $("skel").hidden = !booting;
+    $("skel").classList.toggle("forcard", CardData.validPhone($("phone").value)); // a saved card is coming
+    if (booting) {
+      $("sub").innerHTML = '<span class="sk sk-dark sk-line" style="width:70%"></span>';
+      $("msg").innerHTML = '<span class="sk sk-dark sk-line" style="width:55%;margin:0 auto"></span>';
+    }
 
     if (view === "card" && card) {
       var g = goal(), s = CardData.stampsOf(card, g);
@@ -147,7 +154,7 @@
       $("count").textContent = "";
       $("hello").hidden = true;
       $("qrbox").hidden = true;
-      $("msg").textContent = off ? t.off : st ? t.start : t.wait;
+      if (!booting) $("msg").textContent = off ? t.off : t.start;
     }
     tip();
   }
@@ -184,6 +191,7 @@
     setBusy(true);
     CardData.getCard(phone).then(function (c) {
       setBusy(false);
+      booting = false;
       if (c) {
         card = c;
         view = "card";
@@ -199,6 +207,7 @@
       if (view === "name") $("name").focus();
     }, function (e) {
       setBusy(false);
+      booting = false;
       failed(e);
       render();
     });
@@ -255,11 +264,13 @@
   render();
   CardData.settings().then(function (s) {
     st = s;
-    render();
     // Returning customers see their card straight away.
     if (st.loyalty_on !== false && CardData.validPhone($("phone").value)) open($("phone").value, true);
+    else booting = false;
+    render();
   }, function () {
     st = null;
+    booting = false;
     showErr(u().error);
     render();
   });

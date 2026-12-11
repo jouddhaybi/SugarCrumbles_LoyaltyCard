@@ -80,7 +80,6 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   color: var(--soft); background: none; border: none; text-align: left; cursor: pointer; width: 100%;
 }
 .nav.on { background: var(--main); color: #fff; }
-.nav.soon { opacity: 0.55; cursor: default; }
 .nav em { margin-left: auto; font-style: normal; font-size: 12px; }
 .nav.out { margin-top: auto; }
 .nav:focus-visible { outline: 3px solid var(--gold); }
@@ -196,7 +195,6 @@ textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1
   .side { width: auto; flex-direction: row; flex-wrap: wrap; padding: 10px; gap: 4px; }
   .brand { width: 100%; padding: 4px 6px 8px; }
   .nav { width: auto; height: 40px; padding: 0 10px; font-size: 14px; }
-  .nav.soon { display: none; }
   .nav { flex: none; }
   .nav.out { margin: 0 0 0 auto; }
   .main { padding: 20px 16px; }
@@ -308,7 +306,7 @@ textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1
 .tile span { font-size: 14px; color: var(--muted); font-weight: 600; }
 .tile b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 26px; line-height: 1.1; overflow-wrap: anywhere; }
 .tile small { color: var(--muted); font-size: 14px; }
-.box.chartbox, #view-stats .box { position: relative; }
+#view-stats .box { position: relative; }
 .chart { position: relative; min-height: 240px; border-radius: 10px; }
 .chart:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -336,4 +334,18 @@ textarea:focus, select:focus { outline: 3px solid var(--gold); outline-offset: 1
   .tile b { font-size: 20px; }
   .frow .field { flex: 1 1 140px; }
   .dates { flex-wrap: wrap; }
+}
+
+/* Loading skeleton */
+.sk {
+  display: block;
+  background: linear-gradient(90deg, #efe2cd 25%, #f9f1e4 50%, #efe2cd 75%) 0 0 / 300% 100%;
+  border-radius: 8px;
+}
+.sk-line { height: 14px; margin: 6px 0; max-width: 100%; }
+.skcard { gap: 4px; }
+.skcard .sk-line:first-child { height: 20px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sk { animation: sk 1.3s ease-in-out infinite; }
+  @keyframes sk { to { background-position: -150% 0; } }
 }
