@@ -580,3 +580,51 @@ a.otherlink svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Loading skeleton */
+.sk {
+  display: block;
+  background: linear-gradient(90deg, #e8d6b8 25%, #f7ecda 50%, #e8d6b8 75%) 0 0 / 300% 100%;
+  border-radius: 14px;
+}
+.sk-dark {
+  background-image: linear-gradient(90deg, rgba(243, 229, 204, 0.14) 25%, rgba(243, 229, 204, 0.3) 50%, rgba(243, 229, 204, 0.14) 75%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sk {
+    animation: sk 1.3s ease-in-out infinite;
+  }
+  @keyframes sk {
+    to {
+      background-position: -150% 0;
+    }
+  }
+}
+.sk-line {
+  height: 14px;
+  margin: 6px 0;
+  border-radius: 7px;
+}
+.sk-field {
+  height: 52px;
+}
+.sk-choice {
+  height: 84px;
+  border-radius: 22px;
+}
+#skel[hidden] {
+  display: none;
+}
+.sk-row {
+  height: 62px;
+  border-radius: 18px;
+}
+.sk-qr,
+#skel.forcard .sk-field {
+  display: none;
+}
+#skel.forcard .sk-qr {
+  display: block;
+  height: 260px;
+  border-radius: 22px;
+}

@@ -135,6 +135,23 @@
   });
 
   // ---------- views ----------
+  // Grey placeholders shaped like the list that is loading.
+  const skLine = (w) => el("span", { class: "sk sk-line", style: "width:" + w + "%" });
+  function skeleton(view) {
+    const rows = (box, n, cols) => {
+      box.textContent = "";
+      for (let i = 0; i < n; i++)
+        box.append(el("tr", { class: "skrow" }, ...cols.map((w) => el("td", {}, skLine(w - (i % 3) * 8)))));
+    };
+    if (view === "cards") rows($("cardRows"), 6, [60, 70, 40, 55, 20]);
+    else if (view === "products") rows($("rows"), 6, [75, 55, 45, 60, 30, 30]);
+    else if (view === "orders" || !view) {
+      $("orderList").textContent = "";
+      for (let i = 0; i < 3; i++)
+        $("orderList").append(el("div", { class: "box skcard" }, skLine(35), skLine(80), skLine(65), skLine(45)));
+    }
+  }
+
   async function route() {
     if ($("app").hidden) return;
     const h = location.hash.replace(/^#/, "") || "orders";
@@ -148,6 +165,7 @@
       else a.removeAttribute("aria-current");
     });
     document.querySelectorAll(".view").forEach((v) => (v.hidden = true));
+    skeleton(view);
     try {
       if (!rate) rate = Number((await api("settings")).settings.exchange_rate) || 0;
       if (view === "stats") {

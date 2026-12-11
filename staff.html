@@ -27,6 +27,12 @@
       </div>
       <div class="staffbar" id="bar">Staff only</div>
       <main>
+        <!-- Shown while checking the login -->
+        <div class="panel" id="skel" role="status" aria-busy="true" aria-label="Loading">
+          <span class="sk sk-field"></span>
+          <span class="sk sk-field"></span>
+        </div>
+
         <!-- Log in with the staff PIN -->
         <form class="panel" id="f-login" novalidate hidden>
           <label class="lbl" for="pin" id="l-pin">Staff PIN</label>
