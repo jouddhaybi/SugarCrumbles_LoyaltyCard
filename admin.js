@@ -169,6 +169,7 @@
       } else if (view === "cards") {
         $("view-cards").hidden = false;
         await loadCards(true);
+        if (cardsNote) { show($("cardsMsg"), cardsNote); cardsNote = ""; }
       } else if (view === "card") {
         $("view-card").hidden = false;
         await openCard(arg);
@@ -577,6 +578,7 @@
   let cardsGoal = 9;
   let searchTimer = null;
   let currentCard = null;
+  let cardsNote = ""; // shown once on the list after a delete from the card's page
 
   async function loadCards(reset) {
     if (reset) cardsPage = 0;
@@ -590,11 +592,13 @@
         el("td", {}, el("b", { text: c.name })),
         el("td", { dir: "ltr", text: c.phone }),
         el("td", {}, el("span", { class: "pill" + (c.stamps >= d.goal ? " full" : ""), text: Math.min(c.stamps, d.goal) + " / " + d.goal })),
-        el("td", { class: "muted", text: day(c.created_at) }));
+        el("td", { class: "muted", text: day(c.created_at) }),
+        el("td", { class: "del", onclick: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() },
+          icon("trash", "Delete card of " + c.name, { bad: true, onclick: () => deleteCard(c, d.goal) })));
       $("cardRows").append(tr);
     }
     if (!$("cardRows").children.length)
-      $("cardRows").append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: $("cardSearch").value.trim() ? "No card matches." : "No cards yet." })));
+      $("cardRows").append(el("tr", {}, el("td", { colspan: "5", class: "empty", text: $("cardSearch").value.trim() ? "No card matches." : "No cards yet." })));
     $("cardsMore").hidden = !d.more;
   }
   $("cardSearch").addEventListener("input", () => {
@@ -606,6 +610,7 @@
   const SOURCE = { order: "Order", staff: "Staff", owner: "You" };
   function renderCardView(d, note) {
     currentCard = d.card;
+    cardsGoal = d.goal;
     const c = d.card, g = d.goal, s = Math.min(c.stamps, g);
     $("cardName").textContent = c.name;
     $("cardPhone").textContent = c.phone;
@@ -632,7 +637,7 @@
     renderCardView(await api("card", null, { id }));
   }
   async function cardAction(action, body, note) {
-    const btns = ["cardMinus", "cardPlus", "cardReset"].map($);
+    const btns = ["cardMinus", "cardPlus", "cardReset", "cardDelete"].map($);
     btns.forEach((b) => (b.disabled = true));
     try {
       renderCardView(await api(action, body), note);
@@ -647,6 +652,29 @@
     if (!(await confirmBox("Reset " + currentCard.name + "'s card?", "Stamps go back to 0. Do this when the customer gets their reward.", "Reset to 0"))) return;
     cardAction("card-reset", { id: currentCard.id }, "Card reset to 0.");
   });
+
+  // Delete a card for good (asks first). From the list or from the card's page.
+  async function deleteCard(c, goal) {
+    const s = Math.min(c.stamps, goal || cardsGoal);
+    const lost = s === 1 ? "Its 1 stamp is lost." : s ? "Its " + s + " stamps are lost." : "It has no stamps.";
+    if (!(await confirmBox("Delete card of " + c.name + " (" + c.phone + ")?",
+      lost + " Its orders stay in your sales. If this number orders again, a new card starts at 0.", "Delete card"))) return false;
+    try {
+      await api("card-delete", { id: c.id });
+    } catch (err) {
+      show($("view-card").hidden ? $("cardsMsg") : $("cardMsg"), err.message, true);
+      return false;
+    }
+    if (location.hash === "#cards") {
+      await loadCards(true).catch((e) => show($("cardsMsg"), e.message, true));
+      show($("cardsMsg"), "Card of " + c.name + " deleted.");
+    } else {
+      cardsNote = "Card of " + c.name + " deleted.";
+      location.hash = "cards";
+    }
+    return true;
+  }
+  $("cardDelete").addEventListener("click", () => { if (currentCard) deleteCard(currentCard); });
 
   // ---------- products list ----------
   async function loadProducts() {

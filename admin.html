@@ -95,7 +95,7 @@
           <p id="cardsMsg" class="msg" role="status" hidden></p>
           <div class="tablebox">
             <table class="ptable ctable">
-              <thead><tr><th>Name</th><th>Phone</th><th>Stamps</th><th>Card made</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone</th><th>Stamps</th><th>Card made</th><th><span class="sr">Delete</span></th></tr></thead>
               <tbody id="cardRows"></tbody>
             </table>
           </div>
@@ -124,8 +124,11 @@
                 <button class="btn ghost" type="button" id="cardMinus">− Remove stamp</button>
                 <button class="btn dark" type="button" id="cardPlus">+ Add stamp</button>
               </div>
-              <button class="btn danger small" type="button" id="cardReset">Reset card to 0</button>
-              <p class="muted small">Reset when the customer gets their reward. Changes here are saved as "owner".</p>
+              <div class="row start">
+                <button class="btn danger small" type="button" id="cardReset">Reset card to 0</button>
+                <button class="btn ghost small badtext" type="button" id="cardDelete">Delete card</button>
+              </div>
+              <p class="muted small">Reset when the customer gets their reward. Changes here are saved as "owner". Delete removes the card and its stamps for good; its orders stay in your sales.</p>
             </div>
             <div class="box">
               <h2>Recent stamp changes</h2>

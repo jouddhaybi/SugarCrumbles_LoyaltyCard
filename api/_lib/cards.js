@@ -1,6 +1,6 @@
 // Owner dashboard: loyalty cards (step 7). The owner can add or remove a stamp
-// and reset a card; every change is logged in stamp_events as "owner".
-import { rpc, select } from "./db.js";
+// reset or delete a card; every change is logged in stamp_events as "owner".
+import { rpc, select, remove } from "./db.js";
 import { InputError } from "./errors.js";
 
 export const PAGE_SIZE = 50;
@@ -71,4 +71,13 @@ export async function reset(body) {
   const id = cardId(body.id);
   await rpc("reset_card", { p_customer_id: id });
   return detail({ id });
+}
+
+// Delete a card for good. Its stamp history goes with it (the database
+// cascades); its orders stay for the sales stats, just no longer linked.
+export async function del(body) {
+  const id = cardId(body.id);
+  const rows = await remove("customers", `id=eq.${id}`);
+  if (!rows || !rows.length) throw new InputError("That card no longer exists");
+  return { ok: true };
 }

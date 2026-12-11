@@ -61,10 +61,19 @@
   };
   var $ = function (id) { return document.getElementById(id); };
   var lang = "en", st = null, card = null, view = "phone", busy = false;
+  // Opened from the menu's "My loyalty card" button: phone (and name) come in
+  // the link, so the card opens, or is made, with no typing.
+  var link = CardData.fromLink(location.hash);
   try {
     lang = localStorage.getItem("sg-lang") || (/^ar/i.test(navigator.language) ? "ar" : "en");
     $("phone").value = localStorage.getItem("sg-phone") || "";
   } catch (e) {}
+  if (link) {
+    $("phone").value = link.phone;
+    $("name").value = link.name;
+  }
+  // Take the phone out of the address bar so it isn't bookmarked or shared.
+  if (location.hash && history.replaceState) history.replaceState(null, "", location.pathname + location.search);
 
   function u() { return T[lang]; }
   function reward() {
@@ -182,7 +191,10 @@
       } else {
         card = null;
         view = "name";
+        // From the menu with a name: make the card straight away.
+        if (link && link.name && link.phone === CardData.cleanPhone(phone)) { link = null; render(); create(); return; }
       }
+      link = null;
       render();
       if (view === "name") $("name").focus();
     }, function (e) {
