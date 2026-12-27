@@ -304,6 +304,10 @@ footer a {
   color: var(--caramel);
   font-weight: 600;
 }
+footer .by {
+  margin: 18px 0 0;
+  font-size: 0.85rem;
+}
 
 /* Staff page */
 .find {
